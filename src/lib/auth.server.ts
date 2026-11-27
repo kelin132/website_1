@@ -5,6 +5,7 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
+import { pokemonSpriteUrl } from "./pokemon-api";
 import { getCookie, setCookie, deleteCookie } from "@tanstack/react-start/server";
 import { getDb, users, guilds, type UserDoc } from "./db.server";
 import type { OwnedPokemon, PublicUser } from "./game";
@@ -419,12 +420,9 @@ function pokemonToPublic(doc: Record<string, unknown>): OwnedPokemon {
     maxHp: Number(doc["maxHp"]) || 1,
     types: Array.isArray(doc["types"]) ? doc["types"].map(String) : [],
     primaryType: String(doc["primaryType"] ?? "normal"),
-    imageUrl: String(
-      doc["imageUrl"] ??
-        (pokedexId > 0
-          ? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${pokedexId}.png`
-          : ""),
-    ),
+    imageUrl: pokedexId > 0
+      ? pokemonSpriteUrl(pokedexId, false, Boolean(doc["shiny"]), Number(doc["form"]) || 0)
+      : String(doc["imageUrl"] ?? ""),
     shiny: Boolean(doc["shiny"]),
     inParty: Boolean(doc["inParty"]),
     isStarter: Boolean(doc["isStarter"]),

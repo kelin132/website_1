@@ -1,3 +1,5 @@
+import { pokemonSpriteUrl } from "@/lib/pokemon-api";
+
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1276,67 +1278,12 @@ function battlePokemonScaleClass(pokemon: BattlePokemon) {
 
 function animatedPokemonUrls(pokemon: BattlePokemon, side: "me" | "foe" = "foe") {
   const id = Math.max(1, Math.floor(Number(pokemon.pokedexId) || 1));
-  const baseName = String(pokemon.name || pokemon.displayName || "pokemon")
-    .trim()
-    .replace(/[- ]+(gigantamax|gmax)$/i, "")
-    .replace(/_+(gigantamax|gmax)$/i, "");
-  const titleCase = baseName
-    ? `${baseName.charAt(0).toUpperCase()}${baseName.slice(1)}`
-    : "Pokemon";
-  const shinySuffix = pokemon.shiny ? "_Shiny" : "";
-  const generationEightNames = Array.from(
-    new Set([
-      `${pokemon.name}${shinySuffix}`,
-      `${titleCase}${shinySuffix}`,
-      `${titleCase}_Gigantamax${shinySuffix}`,
-      `${titleCase}_Gmax${shinySuffix}`,
-    ]),
-  );
-  const generationEight = generationEightNames.map(
-    (name) =>
-      `https://raw.githubusercontent.com/kelin132/gmax-gifs/master/Generation%208/${encodeURIComponent(name)}.gif`,
-  );
-  const local = id <= 500 ? `/pokemon-gifs/${id}.gif` : "";
-  const repositoryFront = `https://raw.githubusercontent.com/kelin132/animated-pokemon-gifs/master/${id}.gif`;
-  const repositoryBack = `https://raw.githubusercontent.com/kelin132/animated-pokemon-gifs/master/back/${id}.gif`;
-  const showdownFront = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/showdown/${id}.gif`;
-  const showdownBack = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/showdown/back/${id}.gif`;
-  const animatedBwFront = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/${id}.gif`;
-  const animatedBwBack = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/back/${id}.gif`;
-  const preferredSideSprite = side === "me" ? pokemon.backSpriteUrl : pokemon.frontSpriteUrl;
-  const animatedStoredSprite = /^https?:\/\/.*\.gif(?:\?.*)?$/i.test(preferredSideSprite)
-    ? preferredSideSprite
-    : "";
-  const officialArtwork = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
-  const staticFront = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
-  const staticBack = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/${id}.png`;
-  const staticFallbacks =
-    side === "me"
-      ? [pokemon.backSpriteUrl, pokemon.imageUrl, pokemon.frontSpriteUrl, staticBack, officialArtwork, staticFront]
-      : [pokemon.frontSpriteUrl, pokemon.imageUrl, pokemon.backSpriteUrl, officialArtwork, staticFront, staticBack];
-  const animatedCandidates =
-    side === "me"
-      ? [
-          local,
-          repositoryBack,
-          showdownBack,
-          animatedBwBack,
-          animatedStoredSprite,
-          repositoryFront,
-          showdownFront,
-          animatedBwFront,
-          ...staticFallbacks,
-        ]
-      : [
-          ...(pokemon.pokedexId >= 810 && pokemon.pokedexId <= 905 ? generationEight : []),
-          local,
-          repositoryFront,
-          showdownFront,
-          animatedBwFront,
-          animatedStoredSprite,
-          ...staticFallbacks,
-        ];
-  return [...new Set(animatedCandidates.filter(Boolean))];
+  // Eula chooses the backing assets; never fall back to the former sprite hosts.
+  const front = pokemonSpriteUrl(id, false, pokemon.shiny);
+  const back = pokemonSpriteUrl(id, true, pokemon.shiny);
+  const stored = side === "me" ? pokemon.backSpriteUrl : pokemon.frontSpriteUrl;
+  const providerSprite = stored?.startsWith("https://pokeapi.eulaorg.app/") ? stored : "";
+  return [...new Set([providerSprite, side === "me" ? back : front, front].filter(Boolean))];
 }
 
 function BattleDamageBurst({ side, amount }: { side: "me" | "foe"; amount: number | null }) {

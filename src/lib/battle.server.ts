@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { ObjectId } from "mongodb";
+import { withPokemonMetadata } from "./pokemon-api.server";
 import { requireUser } from "./auth.server";
 import { identityVariants, userIdentityKeys, resolveUserIdentityKeys, collectionOwnershipQuery } from "./userIdentity";
 import {
@@ -353,7 +354,7 @@ async function loadTrainerSnapshot(
     avatarUrl: user ? userAvatar(userRecord) : (fallbackAvatar ?? null),
     trainerSpriteUrl: null,
     ready: false,
-    party: ordered.slice(0, 6).map(publicPokemon),
+    party: await Promise.all(ordered.slice(0, 6).map(async (doc) => publicPokemon(await withPokemonMetadata(doc)))),
     activeIndex: 0,
     inventory: Object.fromEntries(
       Object.entries((trainer["inventory"] ?? {}) as Record<string, unknown>).map(([key, qty]) => [

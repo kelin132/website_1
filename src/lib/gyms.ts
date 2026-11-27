@@ -1,3 +1,5 @@
+import { pokemonSpriteUrl } from "./pokemon-api";
+
 export type GymDefinition = {
   id: string;
   name: string;
@@ -26,11 +28,6 @@ export type GymPokemonDefinition = {
   speed: number;
   moves: Array<{ name: string; type: string; power: number; accuracy: number; pp: number }>;
 };
-
-const animated = (id: number, side: "front" | "back" = "front") =>
-  side === "back"
-    ? `https://raw.githubusercontent.com/kelin132/animated-pokemon-gifs/master/back/${id}.gif`
-    : `https://raw.githubusercontent.com/kelin132/animated-pokemon-gifs/master/${id}.gif`;
 
 const move = (name: string, type: string, power: number) => ({ name, type, power, accuracy: 100, pp: 20 });
 
@@ -340,8 +337,8 @@ export function gymById(id: string) {
 }
 
 export function gymSpriteUrls(pokemon: GymPokemonDefinition) {
-  const official = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${pokemon.pokedexId}.png`;
-  return { imageUrl: official, frontSpriteUrl: animated(pokemon.pokedexId, "front"), backSpriteUrl: animated(pokemon.pokedexId, "back") };
+  const front = pokemonSpriteUrl(pokemon.pokedexId);
+  return { imageUrl: front, frontSpriteUrl: front, backSpriteUrl: pokemonSpriteUrl(pokemon.pokedexId, true) };
 }
 
 export function gymBadgeIds(badges: unknown) {

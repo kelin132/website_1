@@ -7,6 +7,7 @@ import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { AppShell, PokeballMark } from "@/components/aidoru/AppShell";
 import { fetchBattleRooms, openBattleRoom, fetchGyms, openGymRoom } from "@/lib/aidoru.functions";
 import type { BattleRoomSummary } from "@/lib/game";
+import { pokemonSpriteUrl } from "@/lib/pokemon-api";
 
 const BATTLE_PREVIEW_IMAGE =
   "https://raw.githubusercontent.com/kelin132/aidoruweb1/main/public/aidoru-battle-preview.jpg";
@@ -240,10 +241,10 @@ function battleRoomPath(roomReference: string) {
 
 function BattleLobbyBackdrop() {
   const pokemon = [
-    { name: "Pikachu", src: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png", className: "battle-lobby-pokemon battle-lobby-pikachu" },
-    { name: "Dragonite", src: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/149.png", className: "battle-lobby-pokemon battle-lobby-dragonite" },
-    { name: "Charizard", src: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/6.png", className: "battle-lobby-pokemon battle-lobby-charizard" },
-    { name: "Jigglypuff", src: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/39.png", className: "battle-lobby-pokemon battle-lobby-jigglypuff" },
+    { name: "Pikachu", src: pokemonSpriteUrl(25), className: "battle-lobby-pokemon battle-lobby-pikachu" },
+    { name: "Dragonite", src: pokemonSpriteUrl(149), className: "battle-lobby-pokemon battle-lobby-dragonite" },
+    { name: "Charizard", src: pokemonSpriteUrl(6), className: "battle-lobby-pokemon battle-lobby-charizard" },
+    { name: "Jigglypuff", src: pokemonSpriteUrl(39), className: "battle-lobby-pokemon battle-lobby-jigglypuff" },
   ];
   return (
     <div className="battle-lobby-backdrop" aria-hidden="true">
