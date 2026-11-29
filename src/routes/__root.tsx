@@ -110,7 +110,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         ? "Apply to join the AIDORU moderation team."
         : isStorefrontPage
           ? storeDescription
-          : "aidoru community for live bot-synced profiles, cards, parties, battles, the Mart, guilds, and arcade games.";
+          : "For aidoru community";
     const socialImage = isHalloweenPage
       ? "https://aidoru.zone.id/halloween-game-preview.jpg"
       : isModeratorApplicationPage
