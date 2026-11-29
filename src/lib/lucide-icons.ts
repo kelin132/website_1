@@ -68,6 +68,7 @@ export { default as RotateCw } from "lucide-react/dist/esm/icons/rotate-cw.js";
 export { default as Search } from "lucide-react/dist/esm/icons/search.js";
 export { default as Share2 } from "lucide-react/dist/esm/icons/share-2.js";
 export { default as Shield } from "lucide-react/dist/esm/icons/shield.js";
+export { default as ShieldAlert } from "lucide-react/dist/esm/icons/shield-alert.js";
 export { default as ShieldCheck } from "lucide-react/dist/esm/icons/shield-check.js";
 export { default as ShoppingBag } from "lucide-react/dist/esm/icons/shopping-bag.js";
 export { default as Shuffle } from "lucide-react/dist/esm/icons/shuffle.js";
