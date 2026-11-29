@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ModerationGate } from "@/components/aidoru/ModerationGate";
 import {
   Outlet,
   Link,
@@ -188,7 +189,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <ModerationGate><Outlet /></ModerationGate>
       <Toaster position="top-center" />
     </QueryClientProvider>
   );

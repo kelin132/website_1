@@ -19,6 +19,7 @@ import {
   type WebBattleTrainerDoc,
 } from "./db.server";
 import { canUploadMovingProfile, currentUserId, requireUser, toPublicUser } from "./auth.server";
+import { monitorWebsiteAction } from "./moderation.server";
 import { BOT_MART_ITEMS } from "./martCatalog";
 import { ECONOMY_SHOP_ITEMS } from "./economyShopCatalog";
 import { GYM_DEFINITIONS, gymBadgeIds } from "./gyms";
@@ -1896,6 +1897,8 @@ export async function claimDaily(): Promise<{ user: PublicUser; reward: number; 
     await users()
   ).updateOne({ _id: jid }, { $inc: { money: reward, xp: 200 }, $set: { streak } } as never);
   await appendHistory(jid, "daily", reward, `Daily reward: day ${streak}`);
+  await monitorWebsiteAction({ kind: "reward", actorId: jid, actorCreatedAt: user.createdAt,
+    amount: reward, asset: "daily-coins", eventKey: `daily:${jid}:${Math.floor(Date.now() / 86400000)}` });
   return { user: await publicCurrentUser(), reward, streak };
 }
 
@@ -1936,6 +1939,8 @@ export async function claimWebsiteDaily(): Promise<{
   }
 
   await appendHistory(jid, "website-daily", reward, "AIDORU website extra daily reward");
+  await monitorWebsiteAction({ kind: "reward", actorId: jid, actorCreatedAt: user.createdAt,
+    amount: reward, asset: "website-daily-coins", eventKey: `website-daily:${jid}:${now}` });
   return {
     user: await publicCurrentUser(),
     reward,

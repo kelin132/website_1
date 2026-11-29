@@ -747,6 +747,13 @@ async function saveRoom(room: WebBattleRoomDoc) {
     room.expiresAt = new Date(Date.now() + ROOM_TTL_MS);
   }
   await (await battleRooms()).replaceOne({ _id: room._id }, room, { upsert: false });
+  if (!room.gym && room.status === "finished" && room.winnerId) {
+    const { monitorWebsiteAction } = await import("./moderation.server");
+    await monitorWebsiteAction({ kind: "battle", eventKey: `battle:${room._id}`,
+      actorId: room.winnerId,
+      peerId: room.winnerId === room.challenger.id ? room.opponent.id : room.challenger.id,
+      asset: "pvp-result" });
+  }
   if (room.guildWar && room.status === 'finished' && room.winnerId) {
     const { recordGuildWarWin } = await import('./guild-wars.server');
     await recordGuildWarWin(room.guildWar.warId, room.guildWar.matchId, room.winnerId);

@@ -6,6 +6,7 @@ import {
 } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { pokemonSpriteUrl } from "./pokemon-api";
+import { activeSuspension } from "./abuseCore.mjs";
 import { getCookie, setCookie, deleteCookie } from "@tanstack/react-start/server";
 import { getDb, users, guilds, type UserDoc } from "./db.server";
 import type { OwnedPokemon, PublicUser } from "./game";
@@ -479,8 +480,18 @@ async function readAuthenticatedUser() {
 }
 
 export async function currentUserId(): Promise<string | null> {
-  return (await readAuthenticatedUser())?.id ?? null;
+  const identity = await readAuthenticatedUser();
+  if (!identity) return null;
+  if (await activeSuspension(await getDb(), String(identity.user._id))) return null;
+  return String(identity.user._id);
 }
+
+/** Read-only identity for status/logout/privacy controls, including suspended users. */
+export async function readModerationIdentity() {
+  return (await readAuthenticatedUser())?.user ?? null;
+}
+
+export function moderationSignalKey() { return secret(); }
 
 export async function findUserById(id: string): Promise<UserDoc | null> {
   const col = await users();
@@ -498,6 +509,9 @@ export async function findUserById(id: string): Promise<UserDoc | null> {
 export async function requireUser(): Promise<UserDoc & { _id: string }> {
   const authenticated = await readAuthenticatedUser();
   if (!authenticated) throw new Error("Not signed in.");
+  if (await activeSuspension(await getDb(), String(authenticated.user._id))) {
+    throw new Error("Account temporarily suspended. Open the website to see the reason and end time.");
+  }
   return authenticated.user as UserDoc & { _id: string };
 }
 

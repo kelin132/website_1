@@ -66,7 +66,11 @@ export function useSession() {
 /** Writes a fresh user object returned by a mutation into the session cache. */
 export function useSessionWriter() {
   const queryClient = useQueryClient();
-  return (user: PublicUser) => queryClient.setQueryData(sessionKey, user);
+  return (user: PublicUser) => {
+    const updated = queryClient.setQueryData(sessionKey, user);
+    void queryClient.invalidateQueries({ queryKey: ["aidoru", "moderation"] });
+    return updated;
+  };
 }
 
 export function useSessionBalanceWriter() {
