@@ -33,7 +33,7 @@ function RequestBotPage() {
         kind: "success",
         text: result.alreadyQueued
           ? "Your request is already in the review queue."
-          : "Your group invite is in the review.",
+          : "Your group invite is queued for automatic delivery to the staff request group.",
       });
       if (!result.alreadyQueued) setGroupLink("");
     } catch (error) {

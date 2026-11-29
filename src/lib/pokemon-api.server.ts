@@ -11,14 +11,36 @@ async function species(id: number): Promise<Species | null> {
       const response = await fetch(`${POKEMON_API_ORIGIN}/api/pokemon/${id}/all`, {
         signal: AbortSignal.timeout(4000),
       });
-      if (!response.ok) return null;
+      if (!response.ok) throw new Error(`Eula API error ${response.status}`);
       const raw: unknown = await response.json();
-      if (!raw || typeof raw !== "object") return null;
+      if (!raw || typeof raw !== "object") throw new Error("Invalid Eula response");
       const record = raw as Record<string, unknown>;
-      return typeof record.Name === "string" && Array.isArray(record.Types) &&
-        record.Types.every((type) => typeof type === "string")
-        ? { Name: record.Name, Types: record.Types as string[] } : null;
-    } catch { return null; }
+      if (typeof record.Name !== "string" || !Array.isArray(record.Types) ||
+        !record.Types.every((type) => typeof type === "string")) throw new Error("Invalid Eula species");
+      return { Name: record.Name, Types: record.Types as string[] };
+    } catch {
+      try {
+        const response = await fetch(`https://pokeapi.co/api/v2/pokemon/${id}/`, {
+          signal: AbortSignal.timeout(4000),
+          headers: { Accept: "application/json", "User-Agent": "AIDORU-Pokemon/1.0" },
+        });
+        if (!response.ok) return null;
+        const raw: unknown = await response.json();
+        if (!raw || typeof raw !== "object") return null;
+        const record = raw as Record<string, unknown>;
+        const types = Array.isArray(record.types)
+          ? record.types.map((entry) =>
+              entry && typeof entry === "object" &&
+              "type" in entry &&
+              entry.type && typeof entry.type === "object" &&
+              "name" in entry.type && typeof entry.type.name === "string"
+                ? entry.type.name : "",
+            ).filter(Boolean)
+          : [];
+        return typeof record.name === "string" && types.length
+          ? { Name: record.name, Types: types } : null;
+      } catch { return null; }
+    }
   })();
   if (cache.size >= 1025) cache.delete(cache.keys().next().value!);
   // Cache failures briefly so an API outage does not stall each battle read.

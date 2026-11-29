@@ -1,4 +1,4 @@
-import { pokemonSpriteUrl } from "./pokemon-api";
+import { pokemonAnimatedSpriteUrl, pokemonSpriteUrl } from "./pokemon-api";
 
 export type GymDefinition = {
   id: string;
@@ -338,7 +338,11 @@ export function gymById(id: string) {
 
 export function gymSpriteUrls(pokemon: GymPokemonDefinition) {
   const front = pokemonSpriteUrl(pokemon.pokedexId);
-  return { imageUrl: front, frontSpriteUrl: front, backSpriteUrl: pokemonSpriteUrl(pokemon.pokedexId, true) };
+  return {
+    imageUrl: front,
+    frontSpriteUrl: pokemonAnimatedSpriteUrl(pokemon.pokedexId),
+    backSpriteUrl: pokemonAnimatedSpriteUrl(pokemon.pokedexId, true),
+  };
 }
 
 export function gymBadgeIds(badges: unknown) {

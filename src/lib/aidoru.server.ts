@@ -3511,6 +3511,7 @@ export async function submitReqbotRequest(
     groupLink,
     sourceChatJid: "AIDORU website /reqbot",
     sourceBotName: "AIDORU Website",
+    notificationGroupInviteCode: "IKmXYlquumT5kY23IhKuAq",
     status: "pending",
     attempts: 0,
     createdAt: now,

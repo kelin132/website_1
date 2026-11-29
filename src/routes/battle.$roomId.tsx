@@ -1,4 +1,4 @@
-import { pokemonSpriteUrl } from "@/lib/pokemon-api";
+import { POKEMON_PLACEHOLDER, pokemonAnimatedSpriteUrl, pokemonOfficialArtworkUrl, pokemonOfficialSpriteUrl, pokemonSpriteUrl } from "@/lib/pokemon-api";
 
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -1211,7 +1211,7 @@ function BattlePokemonSprite({
   // Most front sprites face left. If on foe side (right), they should face left (towards player).
   // If on player side (left), they should face right (towards foe).
   // Most back sprites face right. If on player side (left), they should face right (towards foe).
-  const isBackSprite = /\/back(?:[_/-]|$)/i.test(source) || source === pokemon.backSpriteUrl;
+  const isBackSprite = /\/back(?:[_/?-]|$)/i.test(source) || /[?&]variant=back(?:-shiny)?(?:&|$)/i.test(source) || source === pokemon.backSpriteUrl;
   const shouldFlip = side === 'me' ? !isBackSprite : isBackSprite;
 
   return (
@@ -1278,12 +1278,23 @@ function battlePokemonScaleClass(pokemon: BattlePokemon) {
 
 function animatedPokemonUrls(pokemon: BattlePokemon, side: "me" | "foe" = "foe") {
   const id = Math.max(1, Math.floor(Number(pokemon.pokedexId) || 1));
-  // Eula chooses the backing assets; never fall back to the former sprite hosts.
-  const front = pokemonSpriteUrl(id, false, pokemon.shiny);
-  const back = pokemonSpriteUrl(id, true, pokemon.shiny);
+  const isBack = side === "me";
+  const form = Math.max(0, Math.floor(pokemon.form || 0));
+  const localGif = !form && !pokemon.shiny && !isBack && id <= 500 ? `/pokemon-gifs/${id}.gif` : "";
+  const animated = form || pokemon.shiny
+    ? ""
+    : pokemonAnimatedSpriteUrl(id, isBack);
+  const showdown = form ? "" : `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/showdown/${isBack ? "back/" : ""}${pokemon.shiny ? "shiny/" : ""}${id}.gif`;
+  const front = pokemonSpriteUrl(id, false, pokemon.shiny, form);
+  const back = pokemonSpriteUrl(id, true, pokemon.shiny, form);
   const stored = side === "me" ? pokemon.backSpriteUrl : pokemon.frontSpriteUrl;
   const providerSprite = stored?.startsWith("https://pokeapi.eulaorg.app/") ? stored : "";
-  return [...new Set([providerSprite, side === "me" ? back : front, front].filter(Boolean))];
+  return [...new Set([
+    localGif, animated, showdown, providerSprite,
+    isBack ? back : front, pokemonOfficialSpriteUrl(id, isBack, pokemon.shiny),
+    pokemonOfficialSpriteUrl(id, false, pokemon.shiny), front,
+    pokemonOfficialArtworkUrl(id), POKEMON_PLACEHOLDER,
+  ].filter(Boolean))];
 }
 
 function BattleDamageBurst({ side, amount }: { side: "me" | "foe"; amount: number | null }) {

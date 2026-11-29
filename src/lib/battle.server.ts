@@ -271,6 +271,7 @@ function publicPokemon(doc: Record<string, unknown>): WebBattlePokemonDoc {
   return {
     id,
     pokedexId,
+    form: Math.max(0, Math.floor(numberValue(doc["form"], 0))),
     name: value(doc["name"], "Unknown"),
     displayName: value(doc["displayName"] ?? doc["nickname"] ?? doc["name"], "Unknown"),
     level,

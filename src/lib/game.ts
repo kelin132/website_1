@@ -258,6 +258,7 @@ export type BattleMove = {
 export type BattlePokemon = {
   id: string;
   pokedexId: number;
+  form?: number;
   name: string;
   displayName: string;
   level: number;

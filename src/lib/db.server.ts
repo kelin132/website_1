@@ -195,6 +195,7 @@ export type WebBattleMoveDoc = {
 export type WebBattlePokemonDoc = {
   id: string;
   pokedexId: number;
+  form?: number;
   name: string;
   displayName: string;
   level: number;
