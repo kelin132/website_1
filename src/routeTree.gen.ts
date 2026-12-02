@@ -20,13 +20,16 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as GuildRouteImport } from './routes/guild'
 import { Route as JourneyRouteImport } from './routes/journey'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as LotteryRouteImport } from './routes/lottery'
 import { Route as MartRouteImport } from './routes/mart'
-import { Route as ShopRouteImport } from './routes/shop'
+import { Route as MembershipRouteImport } from './routes/membership'
 import { Route as ModApplicationRouteImport } from './routes/mod-application'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ReqbotRouteImport } from './routes/reqbot'
+import { Route as ShopRouteImport } from './routes/shop'
 import { Route as AuctionMediaAssetIdRouteImport } from './routes/auction-media.$assetId'
 import { Route as BattleRoomIdRouteImport } from './routes/battle.$roomId'
+import { Route as RaidRaidIdRouteImport } from './routes/raid.$raidId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -83,14 +86,19 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LotteryRoute = LotteryRouteImport.update({
+  id: '/lottery',
+  path: '/lottery',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MartRoute = MartRouteImport.update({
   id: '/mart',
   path: '/mart',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ShopRoute = ShopRouteImport.update({
-  id: '/shop',
-  path: '/shop',
+const MembershipRoute = MembershipRouteImport.update({
+  id: '/membership',
+  path: '/membership',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ModApplicationRoute = ModApplicationRouteImport.update({
@@ -108,6 +116,11 @@ const ReqbotRoute = ReqbotRouteImport.update({
   path: '/reqbot',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShopRoute = ShopRouteImport.update({
+  id: '/shop',
+  path: '/shop',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuctionMediaAssetIdRoute = AuctionMediaAssetIdRouteImport.update({
   id: '/auction-media/$assetId',
   path: '/auction-media/$assetId',
@@ -117,6 +130,11 @@ const BattleRoomIdRoute = BattleRoomIdRouteImport.update({
   id: '/$roomId',
   path: '/$roomId',
   getParentRoute: () => BattleRoute,
+} as any)
+const RaidRaidIdRoute = RaidRaidIdRouteImport.update({
+  id: '/raid/$raidId',
+  path: '/raid/$raidId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -131,13 +149,16 @@ export interface FileRoutesByFullPath {
   '/guild': typeof GuildRoute
   '/journey': typeof JourneyRoute
   '/login': typeof LoginRoute
+  '/lottery': typeof LotteryRoute
   '/mart': typeof MartRoute
-  '/shop': typeof ShopRoute
+  '/membership': typeof MembershipRoute
   '/mod-application': typeof ModApplicationRoute
   '/profile': typeof ProfileRoute
   '/reqbot': typeof ReqbotRoute
+  '/shop': typeof ShopRoute
   '/auction-media/$assetId': typeof AuctionMediaAssetIdRoute
   '/battle/$roomId': typeof BattleRoomIdRoute
+  '/raid/$raidId': typeof RaidRaidIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -151,13 +172,16 @@ export interface FileRoutesByTo {
   '/guild': typeof GuildRoute
   '/journey': typeof JourneyRoute
   '/login': typeof LoginRoute
+  '/lottery': typeof LotteryRoute
   '/mart': typeof MartRoute
-  '/shop': typeof ShopRoute
+  '/membership': typeof MembershipRoute
   '/mod-application': typeof ModApplicationRoute
   '/profile': typeof ProfileRoute
   '/reqbot': typeof ReqbotRoute
+  '/shop': typeof ShopRoute
   '/auction-media/$assetId': typeof AuctionMediaAssetIdRoute
   '/battle/$roomId': typeof BattleRoomIdRoute
+  '/raid/$raidId': typeof RaidRaidIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -172,13 +196,16 @@ export interface FileRoutesById {
   '/guild': typeof GuildRoute
   '/journey': typeof JourneyRoute
   '/login': typeof LoginRoute
+  '/lottery': typeof LotteryRoute
   '/mart': typeof MartRoute
-  '/shop': typeof ShopRoute
+  '/membership': typeof MembershipRoute
   '/mod-application': typeof ModApplicationRoute
   '/profile': typeof ProfileRoute
   '/reqbot': typeof ReqbotRoute
+  '/shop': typeof ShopRoute
   '/auction-media/$assetId': typeof AuctionMediaAssetIdRoute
   '/battle/$roomId': typeof BattleRoomIdRoute
+  '/raid/$raidId': typeof RaidRaidIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -194,13 +221,16 @@ export interface FileRouteTypes {
     | '/guild'
     | '/journey'
     | '/login'
+    | '/lottery'
     | '/mart'
-    | '/shop'
+    | '/membership'
     | '/mod-application'
     | '/profile'
     | '/reqbot'
+    | '/shop'
     | '/auction-media/$assetId'
     | '/battle/$roomId'
+    | '/raid/$raidId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -214,13 +244,16 @@ export interface FileRouteTypes {
     | '/guild'
     | '/journey'
     | '/login'
+    | '/lottery'
     | '/mart'
-    | '/shop'
+    | '/membership'
     | '/mod-application'
     | '/profile'
     | '/reqbot'
+    | '/shop'
     | '/auction-media/$assetId'
     | '/battle/$roomId'
+    | '/raid/$raidId'
   id:
     | '__root__'
     | '/'
@@ -234,13 +267,16 @@ export interface FileRouteTypes {
     | '/guild'
     | '/journey'
     | '/login'
+    | '/lottery'
     | '/mart'
-    | '/shop'
+    | '/membership'
     | '/mod-application'
     | '/profile'
     | '/reqbot'
+    | '/shop'
     | '/auction-media/$assetId'
     | '/battle/$roomId'
+    | '/raid/$raidId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -255,12 +291,15 @@ export interface RootRouteChildren {
   GuildRoute: typeof GuildRoute
   JourneyRoute: typeof JourneyRoute
   LoginRoute: typeof LoginRoute
+  LotteryRoute: typeof LotteryRoute
   MartRoute: typeof MartRoute
-  ShopRoute: typeof ShopRoute
+  MembershipRoute: typeof MembershipRoute
   ModApplicationRoute: typeof ModApplicationRoute
   ProfileRoute: typeof ProfileRoute
   ReqbotRoute: typeof ReqbotRoute
+  ShopRoute: typeof ShopRoute
   AuctionMediaAssetIdRoute: typeof AuctionMediaAssetIdRoute
+  RaidRaidIdRoute: typeof RaidRaidIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -342,6 +381,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lottery': {
+      id: '/lottery'
+      path: '/lottery'
+      fullPath: '/lottery'
+      preLoaderRoute: typeof LotteryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mart': {
       id: '/mart'
       path: '/mart'
@@ -349,11 +395,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MartRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/shop': {
-      id: '/shop'
-      path: '/shop'
-      fullPath: '/shop'
-      preLoaderRoute: typeof ShopRouteImport
+    '/membership': {
+      id: '/membership'
+      path: '/membership'
+      fullPath: '/membership'
+      preLoaderRoute: typeof MembershipRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mod-application': {
@@ -377,6 +423,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReqbotRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/shop': {
+      id: '/shop'
+      path: '/shop'
+      fullPath: '/shop'
+      preLoaderRoute: typeof ShopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auction-media/$assetId': {
       id: '/auction-media/$assetId'
       path: '/auction-media/$assetId'
@@ -390,6 +443,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/battle/$roomId'
       preLoaderRoute: typeof BattleRoomIdRouteImport
       parentRoute: typeof BattleRoute
+    }
+    '/raid/$raidId': {
+      id: '/raid/$raidId'
+      path: '/raid/$raidId'
+      fullPath: '/raid/$raidId'
+      preLoaderRoute: typeof RaidRaidIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -417,12 +477,15 @@ const rootRouteChildren: RootRouteChildren = {
   GuildRoute: GuildRoute,
   JourneyRoute: JourneyRoute,
   LoginRoute: LoginRoute,
+  LotteryRoute: LotteryRoute,
   MartRoute: MartRoute,
-  ShopRoute: ShopRoute,
+  MembershipRoute: MembershipRoute,
   ModApplicationRoute: ModApplicationRoute,
   ProfileRoute: ProfileRoute,
   ReqbotRoute: ReqbotRoute,
+  ShopRoute: ShopRoute,
   AuctionMediaAssetIdRoute: AuctionMediaAssetIdRoute,
+  RaidRaidIdRoute: RaidRaidIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

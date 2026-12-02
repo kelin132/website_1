@@ -90,6 +90,7 @@ import {
   listGyms,
   performBattleAction,
 } from "./battle.server";
+import { createPokemonRaid, getPokemonRaid, joinPokemonRaid, listPokemonRaids, performPokemonRaidAction } from "./pokemon-raids.server";
 import {
   getAuctionBoard,
   placeWebAuctionBid,
@@ -728,6 +729,25 @@ export const applyBattleAction = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(({ data }) => performBattleAction(data.roomId, data.action));
+export const fetchPokemonRaids = createServerFn({ method: "GET" }).handler(() => listPokemonRaids());
+export const openPokemonRaid = createServerFn({ method: "POST" })
+  .validator((data) => z.object({ bossId: z.enum(["dialga", "rayquaza", "zekrom", "kyurem"]), teamSize: z.union([z.literal(2), z.literal(4)]) }).parse(data))
+  .handler(({ data }) => createPokemonRaid(data));
+export const joinPokemonRaidRoom = createServerFn({ method: "POST" })
+  .validator((data) => z.object({ reference: z.string().min(1).max(64) }).parse(data))
+  .handler(({ data }) => joinPokemonRaid(data.reference));
+export const fetchPokemonRaidRoom = createServerFn({ method: "GET" })
+  .validator((data) => z.object({ reference: z.string().min(1).max(64) }).parse(data))
+  .handler(({ data }) => getPokemonRaid(data.reference));
+export const takePokemonRaidAction = createServerFn({ method: "POST" })
+  .validator((data) => z.object({
+    reference: z.string().min(1).max(64),
+    action: z.discriminatedUnion("type", [
+      z.object({ type: z.literal("move"), moveIndex: z.number().int().min(0).max(3) }),
+      z.object({ type: z.literal("switch"), pokemonIndex: z.number().int().min(0).max(5) }),
+    ]),
+  }).parse(data))
+  .handler(({ data }) => performPokemonRaidAction({ reference: data.reference, ...data.action }));
 
 export const sendModeratorApplication = createServerFn({ method: "POST" })
   .validator((data) =>

@@ -352,6 +352,56 @@ export type BattleAction =
   | { type: "item"; item: string }
   | { type: "forfeit" };
 
+export type PokemonRaidMember = {
+  id?: string;
+  name: string;
+  avatarUrl: string | null;
+  party: BattlePokemon[];
+  activeIndex: number;
+  eliminated: boolean;
+};
+
+export type PokemonRaidBoss = {
+  id: string;
+  name: string;
+  pokedexId: number;
+  level: number;
+  types: string[];
+  imageUrl: string;
+  hp: number;
+  maxHp: number;
+  xpReward: number;
+  color: string;
+};
+
+export type PokemonRaidSummary = {
+  id: string;
+  code: string;
+  status: "waiting" | "active" | "won" | "lost";
+  teamSize: 2 | 4;
+  boss: Pick<PokemonRaidBoss, "id" | "name" | "imageUrl" | "color">;
+  members: Array<Pick<PokemonRaidMember, "name" | "avatarUrl" | "eliminated">>;
+  spectators: number;
+  lastActionAt: string;
+};
+
+export type PokemonRaidRoom = Omit<PokemonRaidSummary, "members" | "spectators"> & {
+  boss: PokemonRaidBoss;
+  members: PokemonRaidMember[];
+  spectators: number;
+  turnIndex: number | null;
+  round: number;
+  log: string[];
+  joinedAs: "player" | "spectator";
+  currentMemberIndex: number | null;
+  expiresAt: string;
+  createdAt?: string;
+};
+
+export type PokemonRaidAction =
+  | { type: "move"; moveIndex: number }
+  | { type: "switch"; pokemonIndex: number };
+
 export type BattleReaction = {
   userId: string;
   emoji: string;

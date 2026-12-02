@@ -221,7 +221,7 @@ function identityMatches(value: unknown, aliases: string[]) {
   return candidates.some((candidate) => aliases.includes(candidate));
 }
 
-async function resolveBattleJid(user: Record<string, unknown>) {
+export async function resolveBattleJid(user: Record<string, unknown>) {
   const userId = String(user["_id"] ?? "");
   const cached = battleJidCache.get(userId);
   if (cached && cached.expiresAt > Date.now()) return cached.jid;
@@ -303,10 +303,11 @@ function publicPokemon(doc: Record<string, unknown>): WebBattlePokemonDoc {
   };
 }
 
-async function loadTrainerSnapshot(
+export async function loadTrainerSnapshot(
   jid: string,
   fallbackName?: string,
   fallbackAvatar?: string | null,
+  options: { partyOnly?: boolean } = {},
 ): Promise<WebBattleTrainerDoc> {
   const db = await getDb();
   const aliases = await resolveUserIdentityKeys(db, { _id: jid });
@@ -343,9 +344,11 @@ async function loadTrainerSnapshot(
   const ordered = partyIds.map((id) => byId.get(id)).filter(Boolean) as Array<
     Record<string, unknown>
   >;
-  for (const doc of docs) {
-    const id = value(doc["_id"] ?? doc["id"]);
-    if (!ordered.some((item) => value(item["_id"] ?? item["id"]) === id)) ordered.push(doc);
+  if (!options.partyOnly) {
+    for (const doc of docs) {
+      const id = value(doc["_id"] ?? doc["id"]);
+      if (!ordered.some((item) => value(item["_id"] ?? item["id"]) === id)) ordered.push(doc);
+    }
   }
 
   const userRecord = (user ?? {}) as Record<string, unknown>;

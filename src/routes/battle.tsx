@@ -6,8 +6,8 @@ import { ArrowRight, Check, Clipboard, Eye, LoaderCircle } from "lucide-react";
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { AppShell, PokeballMark } from "@/components/aidoru/AppShell";
 import { useSession } from "@/components/aidoru/session";
-import { fetchBattleRooms, openBattleRoom, fetchGyms, openGymRoom } from "@/lib/aidoru.functions";
-import type { BattleRoomSummary } from "@/lib/game";
+import { fetchBattleRooms, openBattleRoom, fetchGyms, openGymRoom, fetchPokemonRaids, openPokemonRaid, joinPokemonRaidRoom } from "@/lib/aidoru.functions";
+import type { BattleRoomSummary, PokemonRaidSummary } from "@/lib/game";
 import { pokemonOfficialArtworkUrl, pokemonSpriteUrl } from "@/lib/pokemon-api";
 
 const BATTLE_PREVIEW_IMAGE =
@@ -59,6 +59,9 @@ function BattleLobby() {
   const openRoom = useServerFn(openBattleRoom);
   const listGyms = useServerFn(fetchGyms);
   const openGym = useServerFn(openGymRoom);
+  const listRaids = useServerFn(fetchPokemonRaids);
+  const createRaid = useServerFn(openPokemonRaid);
+  const joinRaid = useServerFn(joinPokemonRaidRoom);
   const query = useQuery({
     queryKey: ["aidoru", "battle-rooms"],
     queryFn: () => listRooms(),
@@ -76,6 +79,27 @@ function BattleLobby() {
   const gymMutation = useMutation({
     mutationFn: (gymId: string) => openGym({ data: { gymId } }),
     onSuccess: (room) => window.location.assign(battleRoomPath(room.code)),
+  });
+  const raidQuery = useQuery({
+    queryKey: ["aidoru", "pokemon-raids"],
+    queryFn: () => listRaids(),
+    enabled: view === "raids",
+    refetchInterval: view === "raids" ? 3500 : false,
+    retry: false,
+  });
+  const raidCreateMutation = useMutation({
+    mutationFn: (data: { bossId: "dialga" | "rayquaza" | "zekrom" | "kyurem"; teamSize: 2 | 4 }) => createRaid({ data }),
+    onSuccess: (room) => {
+      queryClient.invalidateQueries({ queryKey: ["aidoru", "pokemon-raids"] });
+      window.location.assign(`/raid/${encodeURIComponent(room.code)}`);
+    },
+  });
+  const raidJoinMutation = useMutation({
+    mutationFn: (reference: string) => joinRaid({ data: { reference } }),
+    onSuccess: (room) => {
+      queryClient.invalidateQueries({ queryKey: ["aidoru", "pokemon-raids"] });
+      window.location.assign(`/raid/${encodeURIComponent(room.code)}`);
+    },
   });
 
   const rooms = (query.data ?? []) as BattleRoomSummary[];
@@ -143,18 +167,123 @@ function BattleLobby() {
         {gymMutation.isError && <p className="mt-3 battle-inline-error">{gymMutation.error instanceof Error ? gymMutation.error.message : "Unable to open the gym arena."}</p>}
       </section>}
 
-        {view === "raids" && <section className="arena-maintenance" role="status" aria-live="polite">
-          <PokeballMark />
-          <h2>Under maintenance</h2>
-          <p>Raids are temporarily unavailable. Please check back later.</p>
-          <button type="button" className="battle-secondary-button" onClick={() => setView("play")}>Back to Play<ArrowRight className="size-4" /></button>
-        </section>}
+        {view === "raids" && <RaidLobby
+          rooms={(raidQuery.data ?? []) as PokemonRaidSummary[]}
+          loading={raidQuery.isLoading}
+          error={raidQuery.error instanceof Error ? raidQuery.error.message : null}
+          userSignedIn={Boolean(user)}
+          onRetry={() => void raidQuery.refetch()}
+          onCreate={(data) => raidCreateMutation.mutate(data)}
+          creating={raidCreateMutation.isPending}
+          createError={raidCreateMutation.error instanceof Error ? raidCreateMutation.error.message : null}
+          onJoin={(reference) => raidJoinMutation.mutate(reference)}
+          joining={raidJoinMutation.isPending}
+          joinError={raidJoinMutation.error instanceof Error ? raidJoinMutation.error.message : null}
+        />}
         <footer className="arena-footer"><PokeballMark small /><span>Pokémon battles, the Aidoru way.</span></footer>
       </div>
     </div>
   );
 }
 
+
+const RAID_BOSS_OPTIONS = [
+  { id: "dialga" as const, name: "Dialga", type: "Steel · Dragon", image: "/raid-bosses/dialga.gif", color: "#2dd4bf", blurb: "A time-worn titan with a steel heart." },
+  { id: "rayquaza" as const, name: "Rayquaza", type: "Dragon · Flying", image: "/raid-bosses/rayquaza.gif", color: "#34d399", blurb: "Descend from the sky and break its guard." },
+  { id: "zekrom" as const, name: "Zekrom", type: "Dragon · Electric", image: "/raid-bosses/zekrom.gif", color: "#38bdf8", blurb: "Bring a team ready for thunder." },
+  { id: "kyurem" as const, name: "Kyurem", type: "Dragon · Ice", image: "/raid-bosses/kyurem.gif", color: "#a78bfa", blurb: "Face the frozen dragon together." },
+];
+
+function RaidLobby({
+  rooms, loading, error, userSignedIn, onRetry, onCreate, creating, createError, onJoin, joining, joinError,
+}: {
+  rooms: PokemonRaidSummary[];
+  loading: boolean;
+  error: string | null;
+  userSignedIn: boolean;
+  onRetry: () => void;
+  onCreate: (data: { bossId: "dialga" | "rayquaza" | "zekrom" | "kyurem"; teamSize: 2 | 4 }) => void;
+  creating: boolean;
+  createError: string | null;
+  onJoin: (reference: string) => void;
+  joining: boolean;
+  joinError: string | null;
+}) {
+  const [bossId, setBossId] = useState<"dialga" | "rayquaza" | "zekrom" | "kyurem">("dialga");
+  const [teamSize, setTeamSize] = useState<2 | 4>(2);
+  const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const joinByCode = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const normalized = decodeRoomReference(code.trim().toUpperCase());
+    if (!normalized) { setCodeError("Enter a raid room code."); return; }
+    setCodeError(null);
+    onJoin(normalized);
+  };
+  return (
+    <section className="space-y-8 pb-10" aria-labelledby="raid-lobby-title">
+      <div className="overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#17212b] via-[#11131d] to-[#211733] p-5 sm:p-8">
+        <p className="text-xs font-bold uppercase tracking-[.28em] text-cyan-200">AIDORU co-op raids</p>
+        <h2 id="raid-lobby-title" className="mt-2 font-display text-3xl font-extrabold text-white sm:text-4xl">Take on a legendary together.</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">Build a team of 2 or 4 trainers. Each player takes one turn, the raid boss strikes back, then the next teammate chooses a move.</p>
+        <div className="mt-4 flex flex-wrap gap-2 text-xs text-slate-200">
+          <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1.5">Your full party joins</span>
+          <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1.5">12,000 Pokémon XP on victory</span>
+          <span className="rounded-full border border-amber-200/20 bg-amber-200/5 px-3 py-1.5 text-amber-100">Healing items disabled</span>
+        </div>
+      </div>
+      <div>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div><p className="hof-kicker">Choose your raid boss</p><h3 className="battle-panel-title">Pick a legendary</h3></div>
+          <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[.03] p-1" aria-label="Raid party size">
+            {[2, 4].map((size) => <button key={size} type="button" aria-pressed={teamSize === size} onClick={() => setTeamSize(size as 2 | 4)} className={`rounded-xl px-4 py-2 text-sm font-bold transition ${teamSize === size ? "bg-cyan-200 text-slate-950" : "text-slate-300 hover:bg-white/5"}`}>{size} trainers</button>)}
+          </div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {RAID_BOSS_OPTIONS.map((boss) => <button key={boss.id} type="button" aria-pressed={bossId === boss.id} onClick={() => setBossId(boss.id)} className={`group relative overflow-hidden rounded-3xl border p-4 text-left transition ${bossId === boss.id ? "border-cyan-200/65 bg-cyan-200/[.08] shadow-[0_0_28px_rgba(34,211,238,.08)]" : "border-white/10 bg-white/[.025] hover:border-white/20"}`}>
+            <span className="absolute inset-x-0 top-0 h-1" style={{ background: boss.color }} />
+            <div className="flex h-32 items-center justify-center rounded-2xl bg-gradient-to-br from-white/[.08] to-transparent">
+              <img src={boss.image} alt={boss.name} className="h-32 w-36 object-contain transition duration-300 group-hover:scale-110" />
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-2"><span className="font-display text-lg font-bold text-white">{boss.name}</span><span className="text-[10px] uppercase tracking-wider text-slate-400">{boss.type}</span></div>
+            <p className="mt-1 text-xs leading-5 text-slate-400">{boss.blurb}</p>
+          </button>)}
+        </div>
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <button type="button" disabled={!userSignedIn || creating} onClick={() => onCreate({ bossId, teamSize })} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-cyan-200 px-6 font-display font-extrabold text-slate-950 transition hover:bg-cyan-100 disabled:cursor-not-allowed disabled:opacity-50">
+            {creating ? <><LoaderCircle className="size-4 animate-spin" />Opening raid…</> : <><span>Open {teamSize}-trainer raid</span><ArrowRight className="size-4" /></>}
+          </button>
+          {!userSignedIn && <a href="/login?returnTo=%2Fbattle" className="text-sm text-cyan-100 underline underline-offset-4">Sign in to raid</a>}
+        </div>
+        {createError && <p role="alert" className="mt-3 text-sm text-rose-200">{createError}</p>}
+      </div>
+      <div className="rounded-3xl border border-white/10 bg-white/[.025] p-4 sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div><p className="hof-kicker">Join a team</p><h3 className="battle-panel-title">Raid rooms</h3></div>
+          <form onSubmit={joinByCode} className="flex w-full gap-2 sm:w-auto">
+            <label className="sr-only" htmlFor="raid-room-code">Raid code</label>
+            <input id="raid-room-code" value={code} onChange={(event) => { setCode(event.target.value.toUpperCase()); setCodeError(null); }} placeholder="Enter invite code" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white outline-none focus:border-cyan-200/60 sm:w-48" autoComplete="off" autoCapitalize="characters" maxLength={64} />
+            <button disabled={!userSignedIn || joining} className="rounded-xl border border-white/10 px-4 text-sm font-bold text-white disabled:opacity-50">{joining ? "Joining…" : "Join"}</button>
+          </form>
+        </div>
+        {(codeError || joinError) && <p role="alert" className="mt-3 text-sm text-rose-200">{codeError || joinError}</p>}
+        {!userSignedIn ? <p className="mt-5 text-sm text-slate-400">Sign in to open or join a raid. You can watch live raids after signing in.</p>
+          : error ? <div className="mt-5 flex flex-wrap items-center gap-3 text-sm text-slate-300"><span>{/^not signed in\.$/i.test(error) ? "Sign in to see raid rooms." : "Raid rooms could not load."}</span>{/^not signed in\.$/i.test(error) ? <a href="/login?returnTo=%2Fbattle" className="text-cyan-100 underline">Sign in</a> : <button type="button" onClick={onRetry} className="underline">Try again</button>}</div>
+            : loading ? <div className="mt-5 flex items-center gap-2 text-sm text-slate-400"><LoaderCircle className="size-4 animate-spin" />Looking for teams…</div>
+              : rooms.length === 0 ? <p className="mt-5 text-sm text-slate-400">No raid teams are open yet. Start one and invite your friends with its code.</p>
+                : <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {rooms.map((room) => <article key={room.id} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/20 p-3">
+                    <img src={room.boss.imageUrl} alt="" className="h-16 w-16 shrink-0 object-contain" />
+                    <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="text-white">{room.boss.name}</strong><span className="text-xs text-slate-400">{room.members.length}/{room.teamSize} trainers</span></div><p className="mt-1 truncate text-xs text-slate-400">{room.members.map((member) => member.name).join(" · ") || "Team assembling"} · code {room.code}</p></div>
+                    {room.status === "waiting" && room.members.length < room.teamSize ? <button type="button" disabled={joining} onClick={() => onJoin(room.code)} className="rounded-xl bg-cyan-200 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">{joining ? "Joining…" : "Join team"}</button>
+                      : <a href={`/raid/${encodeURIComponent(room.code)}`} className="rounded-xl border border-white/10 px-3 py-2 text-xs font-bold text-white">{room.status === "active" ? "Spectate" : "View"}</a>}
+                  </article>)}
+                </div>}
+      </div>
+      <p className="text-center text-xs text-slate-500">No healing items, revives, or recovery actions are available in raid battles.</p>
+    </section>
+  );
+}
 
 function JoinBattleCard() {
   const [roomCode, setRoomCode] = useState("");
@@ -221,7 +350,7 @@ function BattleRoomCard({ room, onCopy, copied }: { room: BattleRoomSummary; onC
 function normalizeRoomInput(value: string) {
   const input = value.trim();
   if (!input) return "";
-  const codeMatch = input.match(/(?:[?&](?:code|room)=|\/battle\/)([a-z0-9-]+)/i);
+  const codeMatch = input.match(/(?:[?&](?:code|room)=|\/(?:battle|raid)\/)([a-z0-9-]+)/i);
   return decodeRoomReference(codeMatch?.[1] ?? input);
 }
 
