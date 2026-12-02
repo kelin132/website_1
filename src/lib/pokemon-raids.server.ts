@@ -116,7 +116,7 @@ function summary(room: RaidDoc): PokemonRaidSummary {
 
 async function getRoom(reference: string) {
   const rooms = await raidCollection();
-  let room = await rooms.findOne({ $or: [{ _id: reference }, { code: reference.toUpperCase() }] });
+  const room = await rooms.findOne({ $or: [{ _id: reference }, { code: reference.toUpperCase() }] });
   if (!room || room.expiresAt.getTime() <= Date.now()) {
     if (room) await rooms.deleteOne({ _id: room._id, version: room.version });
     throw new Error("That raid has expired or does not exist.");
