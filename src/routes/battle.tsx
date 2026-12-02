@@ -3,12 +3,12 @@ import { Outlet, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, Clipboard, Eye, LoaderCircle } from "lucide-react";
-import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useState, type CSSProperties, type FormEvent, type SyntheticEvent } from "react";
 import { AppShell, PokeballMark } from "@/components/aidoru/AppShell";
 import { useSession } from "@/components/aidoru/session";
 import { fetchBattleRooms, openBattleRoom, fetchGyms, openGymRoom, fetchPokemonRaids, openPokemonRaid, joinPokemonRaidRoom } from "@/lib/aidoru.functions";
 import type { BattleRoomSummary, PokemonRaidSummary } from "@/lib/game";
-import { pokemonOfficialArtworkUrl, pokemonSpriteUrl } from "@/lib/pokemon-api";
+import { POKEMON_PLACEHOLDER, pokemonOfficialArtworkUrl, pokemonSpriteUrl } from "@/lib/pokemon-api";
 
 const BATTLE_PREVIEW_IMAGE =
   "https://raw.githubusercontent.com/kelin132/aidoruweb1/main/public/aidoru-battle-preview.jpg";
@@ -194,6 +194,22 @@ const RAID_BOSS_OPTIONS = [
   { id: "kyurem" as const, name: "Kyurem", type: "Dragon · Ice", image: "/raid-bosses/kyurem.gif", color: "#a78bfa", blurb: "Face the frozen dragon together." },
 ];
 
+const RAID_BOSS_POKEDEX_IDS: Record<string, number> = { dialga: 483, rayquaza: 384, zekrom: 644, kyurem: 646 };
+
+function fallbackRaidBossImage(event: SyntheticEvent<HTMLImageElement>, bossId: string) {
+  const image = event.currentTarget;
+  if (image.dataset["fallback"] === "artwork") {
+    image.dataset["fallback"] = "placeholder";
+    image.src = POKEMON_PLACEHOLDER;
+    return;
+  }
+  if (image.dataset["fallback"] === "placeholder") {
+    return;
+  }
+  image.dataset["fallback"] = "artwork";
+  image.src = pokemonOfficialArtworkUrl(RAID_BOSS_POKEDEX_IDS[bossId] ?? 483);
+}
+
 function RaidLobby({
   rooms, loading, error, userSignedIn, onRetry, onCreate, creating, createError, onJoin, joining, joinError,
 }: {
@@ -243,7 +259,7 @@ function RaidLobby({
           {RAID_BOSS_OPTIONS.map((boss) => <button key={boss.id} type="button" aria-pressed={bossId === boss.id} onClick={() => setBossId(boss.id)} className={`group relative overflow-hidden rounded-3xl border p-4 text-left transition ${bossId === boss.id ? "border-cyan-200/65 bg-cyan-200/[.08] shadow-[0_0_28px_rgba(34,211,238,.08)]" : "border-white/10 bg-white/[.025] hover:border-white/20"}`}>
             <span className="absolute inset-x-0 top-0 h-1" style={{ background: boss.color }} />
             <div className="flex h-32 items-center justify-center rounded-2xl bg-gradient-to-br from-white/[.08] to-transparent">
-              <img src={boss.image} alt={boss.name} className="h-32 w-36 object-contain transition duration-300 group-hover:scale-110" />
+              <img src={boss.image} alt={boss.name} onError={(event) => fallbackRaidBossImage(event, boss.id)} className="h-32 w-36 object-contain transition duration-300 group-hover:scale-110" />
             </div>
             <div className="mt-3 flex items-center justify-between gap-2"><span className="font-display text-lg font-bold text-white">{boss.name}</span><span className="text-[10px] uppercase tracking-wider text-slate-400">{boss.type}</span></div>
             <p className="mt-1 text-xs leading-5 text-slate-400">{boss.blurb}</p>
@@ -273,7 +289,7 @@ function RaidLobby({
               : rooms.length === 0 ? <p className="mt-5 text-sm text-slate-400">No raid teams are open yet. Start one and invite your friends with its code.</p>
                 : <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   {rooms.map((room) => <article key={room.id} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/20 p-3">
-                    <img src={room.boss.imageUrl} alt="" className="h-16 w-16 shrink-0 object-contain" />
+                    <img src={room.boss.imageUrl} alt="" onError={(event) => fallbackRaidBossImage(event, room.boss.id)} className="h-16 w-16 shrink-0 object-contain" />
                     <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="text-white">{room.boss.name}</strong><span className="text-xs text-slate-400">{room.members.length}/{room.teamSize} trainers</span></div><p className="mt-1 truncate text-xs text-slate-400">{room.members.map((member) => member.name).join(" · ") || "Team assembling"} · code {room.code}</p></div>
                     {room.status === "waiting" && room.members.length < room.teamSize ? <button type="button" disabled={joining} onClick={() => onJoin(room.code)} className="rounded-xl bg-cyan-200 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">{joining ? "Joining…" : "Join team"}</button>
                       : <a href={`/raid/${encodeURIComponent(room.code)}`} className="rounded-xl border border-white/10 px-3 py-2 text-xs font-bold text-white">{room.status === "active" ? "Spectate" : "View"}</a>}

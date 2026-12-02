@@ -4,8 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, Copy, LoaderCircle, Shield } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/aidoru/AppShell";
+import { POKEMON_PLACEHOLDER, pokemonAnimatedSpriteUrl, pokemonOfficialArtworkUrl, pokemonOfficialSpriteUrl, pokemonSpriteUrl } from "@/lib/pokemon-api";
 import { fetchPokemonRaidRoom, joinPokemonRaidRoom, takePokemonRaidAction } from "@/lib/aidoru.functions";
-import type { PokemonRaidAction, PokemonRaidRoom } from "@/lib/game";
+import type { BattlePokemon, PokemonRaidAction, PokemonRaidBoss, PokemonRaidRoom } from "@/lib/game";
 
 export const Route = createFileRoute("/raid/$raidId")({
   head: () => ({
@@ -36,6 +37,7 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [watchTab, setWatchTab] = useState<"latest" | "movesets" | "feed">("movesets");
+  const [battleMotion, setBattleMotion] = useState<"idle" | "trainers" | "boss" | "exchange">("idle");
   const query = useQuery({
     queryKey,
     queryFn: () => load({ data: { reference } }),
@@ -46,6 +48,10 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
     },
     retry: false,
   });
+  const animationRoom = query.data as PokemonRaidRoom | undefined;
+  const recentActionLog = animationRoom?.log.slice(-4).join(" ") ?? "";
+  const animationStatus = animationRoom?.status;
+  const animationRound = animationRoom?.round;
   const mutation = useMutation({
     mutationFn: (action: PokemonRaidAction) => act({ data: { reference, action } }),
     onMutate: async () => { pending.current = true; await queryClient.cancelQueries({ queryKey }); },
@@ -64,6 +70,21 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
     const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     window.location.assign(`/?returnTo=${encodeURIComponent(returnTo)}`);
   }, [query.error, query.isError]);
+  useEffect(() => {
+    if (animationStatus !== "active") {
+      setBattleMotion("idle");
+      return;
+    }
+    const trainersAttacked = / used .+ for [\d,]+ damage/i.test(recentActionLog);
+    const bossAttacked = / struck back for [\d,]+ damage/i.test(recentActionLog);
+    if (!trainersAttacked && !bossAttacked) {
+      setBattleMotion("idle");
+      return;
+    }
+    setBattleMotion(trainersAttacked && bossAttacked ? "exchange" : trainersAttacked ? "trainers" : "boss");
+    const timer = window.setTimeout(() => setBattleMotion("idle"), 820);
+    return () => window.clearTimeout(timer);
+  }, [recentActionLog, animationRound, animationStatus]);
 
   if (query.isLoading) return <RaidState icon={<LoaderCircle className="size-7 animate-spin" />} title="Opening the raid…" />;
   if (query.isError || !query.data) return <RaidState icon={<Shield className="size-7" />} title={query.error instanceof Error ? query.error.message : "This raid is not available."} />;
@@ -92,7 +113,7 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
     <div className="raid-watch-page mx-auto max-w-[900px] pb-12 text-white">
       <a href="/battle?view=raids" className="raid-back-link"><ArrowLeft className="size-4" />Back to raids</a>
 
-      <section className="raid-scene" aria-label={`${room.boss.name} co-op raid battle`}>
+      <section className={`raid-scene raid-motion-${battleMotion}`} aria-label={`${room.boss.name} co-op raid battle`}>
         <div className="raid-scene-sky" aria-hidden="true" />
         <div className="raid-scene-status">
           <span className={`raid-status-light ${room.status}`} />
@@ -119,7 +140,7 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
             const currentTurn = primaryTrainer && (room.status === "active" || room.status === "waiting");
             return (
               <figure key={`${room.code}-field-${index}`} className={`raid-field-trainer ${currentTurn ? "is-current-turn" : ""} ${pokemon.hp <= 0 ? "is-fainted" : ""}`}>
-                <img src={pokemon.imageUrl} alt={`${pokemon.displayName}, ${member.name}'s active Pokémon`} loading="eager" style={{ transform: "scaleX(-1)" }} />
+                <AnimatedRaidPokemon pokemon={pokemon} side="me" alt={`${pokemon.displayName}, ${member.name}'s active Pokémon`} />
                 <figcaption>{member.name}</figcaption>
                 <span className="raid-trainer-hp"><span style={{ width: `${hp}%` }} /></span>
               </figure>
@@ -127,7 +148,9 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
           })}
         </div>
         <div className="raid-boss-platform" aria-hidden="true" />
-        <img className="raid-boss-art" src={room.boss.imageUrl} alt={`${room.boss.name}, facing the trainers`} loading="eager" />
+        <div className={`raid-boss-mover ${battleMotion === "boss" || battleMotion === "exchange" ? "is-attacking" : ""}`}>
+          <RaidBossSprite boss={room.boss} />
+        </div>
       </section>
 
       <section className="raid-watch-content">
@@ -178,7 +201,7 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
           <div className="raid-moveset-view">
             {visiblePokemon && visibleMember && (
               <div className="raid-current-pokemon">
-                <img src={visiblePokemon.imageUrl} alt="" />
+                <AnimatedRaidPokemon pokemon={visiblePokemon} side="me" alt="" />
                 <div className="raid-current-pokemon-info">
                   <div className="raid-current-pokemon-title"><strong>{visiblePokemon.displayName}</strong><span>Lv. {visiblePokemon.level}</span></div>
                   <p>{visibleMember.name}{visibleMember === me ? " · Your active Pokémon" : " · Active teammate"}</p>
@@ -218,7 +241,7 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
                       const selected = member.activeIndex === pokemonIndex;
                       return (
                         <button key={pokemon.id} type="button" aria-pressed={selected} disabled={!myTurn || memberIndex !== room.currentMemberIndex || selected || pokemon.hp <= 0 || mutation.isPending} onClick={() => perform({ type: "switch", pokemonIndex })} className={`raid-party-pokemon ${selected ? "is-active" : ""} ${pokemon.hp <= 0 ? "is-fainted" : ""}`}>
-                          <img src={pokemon.imageUrl} alt="" loading="lazy" />
+                          <AnimatedRaidPokemon pokemon={pokemon} side="me" alt="" loading="lazy" />
                           <span className="raid-party-pokemon-name">{pokemon.displayName}</span>
                           <span className="raid-party-pokemon-level">Lv. {pokemon.level}</span>
                           <span className="raid-party-meter"><span style={{ width: `${hp}%` }} /></span>
@@ -244,6 +267,75 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
       </section>
       {joinMutation.isPending && <div className="sr-only" aria-live="polite">Joining raid team</div>}
     </div>
+  );
+}
+
+function AnimatedRaidPokemon({ pokemon, side, alt, loading = "eager" }: {
+  pokemon: BattlePokemon;
+  side: "me" | "foe";
+  alt: string;
+  loading?: "eager" | "lazy";
+}) {
+  const sources = raidPokemonSpriteSources(pokemon, side);
+  const [sourceIndex, setSourceIndex] = useState(0);
+  const sourceKey = `${pokemon.id}-${pokemon.pokedexId}-${pokemon.form ?? 0}-${pokemon.shiny}-${side}`;
+  useEffect(() => setSourceIndex(0), [sourceKey]);
+  const source = sources[Math.min(sourceIndex, sources.length - 1)] ?? POKEMON_PLACEHOLDER;
+  const isBackSprite = /\/back(?:[_/?-]|$)/i.test(source) || /[?&]variant=back(?:-shiny)?(?:&|$)/i.test(source) || source === pokemon.backSpriteUrl;
+  const shouldFlip = side === "me" ? !isBackSprite : isBackSprite;
+  return (
+    <img
+      className="raid-animated-pokemon"
+      src={source}
+      alt={alt}
+      loading={loading}
+      decoding="async"
+      fetchPriority={sourceIndex === 0 ? "high" : "auto"}
+      style={{ transform: shouldFlip ? "scaleX(-1)" : "scaleX(1)" }}
+      onError={() => setSourceIndex((current) => Math.min(current + 1, sources.length - 1))}
+    />
+  );
+}
+
+function raidPokemonSpriteSources(pokemon: BattlePokemon, side: "me" | "foe") {
+  const id = Math.max(1, Math.floor(Number(pokemon.pokedexId) || 1));
+  const isBack = side === "me";
+  const form = Math.max(0, Math.floor(pokemon.form || 0));
+  const localGif = !form && !pokemon.shiny && !isBack && id <= 500 ? `/pokemon-gifs/${id}.gif` : "";
+  const animated = form || pokemon.shiny ? "" : pokemonAnimatedSpriteUrl(id, isBack);
+  const showdown = form ? "" : `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/showdown/${isBack ? "back/" : ""}${pokemon.shiny ? "shiny/" : ""}${id}.gif`;
+  const front = pokemonSpriteUrl(id, false, pokemon.shiny, form);
+  const back = pokemonSpriteUrl(id, true, pokemon.shiny, form);
+  const stored = side === "me" ? pokemon.backSpriteUrl : pokemon.frontSpriteUrl;
+  const providerSprite = stored?.startsWith("https://pokeapi.eulaorg.app/") ? stored : "";
+  return [...new Set([
+    localGif, animated, showdown, providerSprite,
+    isBack ? back : front, pokemonOfficialSpriteUrl(id, isBack, pokemon.shiny),
+    pokemonOfficialSpriteUrl(id, false, pokemon.shiny), front,
+    pokemonOfficialArtworkUrl(id), POKEMON_PLACEHOLDER,
+  ].filter(Boolean))];
+}
+
+function RaidBossSprite({ boss }: { boss: PokemonRaidBoss }) {
+  const sources = [
+    boss.imageUrl,
+    pokemonAnimatedSpriteUrl(boss.pokedexId),
+    pokemonOfficialArtworkUrl(boss.pokedexId),
+    pokemonOfficialSpriteUrl(boss.pokedexId),
+    pokemonSpriteUrl(boss.pokedexId),
+    POKEMON_PLACEHOLDER,
+  ];
+  const [sourceIndex, setSourceIndex] = useState(0);
+  useEffect(() => setSourceIndex(0), [boss.id, boss.imageUrl]);
+  return (
+    <img
+      className="raid-boss-art"
+      src={sources[Math.min(sourceIndex, sources.length - 1)]}
+      alt={`${boss.name}, facing the trainers`}
+      loading="eager"
+      decoding="async"
+      onError={() => setSourceIndex((current) => Math.min(current + 1, sources.length - 1))}
+    />
   );
 }
 
