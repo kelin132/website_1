@@ -94,9 +94,7 @@ function BattleLobby() {
     <div className="aidoru-page aidoru-page-battle arena-home">
       <nav className="arena-navigation" aria-label="Battle navigation">
         <button type="button" aria-pressed={view === "play"} onClick={() => setView("play")}>Play</button>
-        <button type="button" aria-pressed={view === "watch"} onClick={() => setView("watch")}>Spectate
-          {!query.isError && <span className="arena-live-count">{query.isLoading ? "…" : `${activeRooms.length} live`}</span>}
-        </button>
+        <button type="button" aria-pressed={view === "watch"} onClick={() => setView("watch")}>Spectate</button>
         <button type="button" aria-pressed={view === "gyms"} onClick={() => setView("gyms")}>Gyms</button>
         <button type="button" aria-pressed={view === "raids"} onClick={() => setView("raids")}>Raids</button>
       </nav>
@@ -114,7 +112,6 @@ function BattleLobby() {
               <div className="arena-hero">
                 <div className="arena-hero-copy">
                   <span className="arena-eyebrow">FRIENDLY PvP</span>
-                  <h2>Your next<br />rival awaits.</h2>
                   <p>Bring your favourites.<br />Send a code. Make it a match.</p>
                 </div>
                 <div className="arena-hero-art">

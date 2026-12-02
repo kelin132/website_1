@@ -54,14 +54,6 @@
   border-radius: 3px;
   background: #65efdf;
 }
-.arena-live-count {
-  padding: 3px 5px;
-  border-radius: 4px;
-  background: rgba(101, 239, 223, .08);
-  color: #65efdf;
-  font-size: 9px;
-  font-weight: 650;
-}
 .arena-body { padding: 30px clamp(20px, 4vw, 36px) 0; }
 .arena-page-heading { margin-bottom: 23px; }
 .arena-eyebrow {
@@ -96,14 +88,7 @@
   padding-block: 20px;
 }
 .arena-hero-copy { position: relative; z-index: 2; }
-.arena-hero h2 {
-  margin: 11px 0 16px;
-  color: #fcfcff;
-  font-size: clamp(29px, 7.7vw, 48px);
-  font-weight: 800;
-  line-height: 1.07;
-  letter-spacing: -.055em;
-}
+.arena-hero-copy > .arena-eyebrow { margin-bottom: 14px; }
 .arena-hero-copy > p { color: #a0a6b9; font-size: 13px; line-height: 1.65; }
 .arena-hero-art { position: relative; display: grid; place-items: center; min-width: 0; }
 .arena-art-orbit {
@@ -178,7 +163,6 @@
 @media (max-width: 380px) {
   .arena-navigation { gap: 8px; padding-inline: 14px; }
   .arena-navigation > :is(a, button) { gap: 4px; font-size: 11px; }
-  .arena-live-count { font-size: 8px; }
   .arena-body { padding-inline: 16px; }
 }
 @custom-variant dark (&:is(.dark *));
