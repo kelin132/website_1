@@ -2,12 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Outlet, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, Clipboard, Eye, Link2, LoaderCircle, Plus, Radio, Swords, Users } from "lucide-react";
+import { ArrowRight, Check, Clipboard, Eye, LoaderCircle, Plus, Swords } from "lucide-react";
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { AppShell, PokeballMark } from "@/components/aidoru/AppShell";
+import { useSession } from "@/components/aidoru/session";
 import { fetchBattleRooms, openBattleRoom, fetchGyms, openGymRoom } from "@/lib/aidoru.functions";
 import type { BattleRoomSummary } from "@/lib/game";
-import { pokemonSpriteUrl } from "@/lib/pokemon-api";
+import { pokemonOfficialArtworkUrl, pokemonSpriteUrl } from "@/lib/pokemon-api";
 
 const BATTLE_PREVIEW_IMAGE =
   "https://raw.githubusercontent.com/kelin132/aidoruweb1/main/public/aidoru-battle-preview.jpg";
@@ -36,7 +37,7 @@ function BattleLobbyPage() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   if (pathname.startsWith("/battle/")) return <Outlet />;
   return (
-    <AppShell title="Pokémon Battle" subtitle="Create a match, join a room, or spectate a live battle.">
+    <AppShell title="Pokémon Battle" hidePageHeading>
       <BattleLobby />
     </AppShell>
   );
@@ -44,7 +45,12 @@ function BattleLobbyPage() {
 
 function BattleLobby() {
   const queryClient = useQueryClient();
+  const { data: user, isLoading: partyLoading, isError: partyError, refetch: refreshParty } = useSession();
   const [view, setView] = useState<"play" | "watch">("play");
+  const [mode, setMode] = useState<"pvp" | "gyms">("pvp");
+  const [partyOpen, setPartyOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -79,80 +85,113 @@ function BattleLobby() {
   const gyms = (gymQuery.data ?? []) as Array<{ id: string; name: string; type: string; leader: string; badge: string; description: string; accent: string; rewardCoins: number; rewardXp: number; unlocked: boolean; earned: boolean }>;
   const activeRooms = rooms.filter((room) => room.status === "active");
   const copy = (value: string, key: string) => {
-    void navigator.clipboard?.writeText(value).then(() => {
+    setCopyError(null);
+    if (!navigator.clipboard) { setCopyError("Copy is unavailable in this browser. Share the room code instead."); return; }
+    void navigator.clipboard.writeText(value).then(() => {
       setCopied(key);
       window.setTimeout(() => setCopied((current) => current === key ? null : current), 1600);
-    });
+    }).catch(() => setCopyError("The link could not be copied. You can still share the room code."));
   };
+  const party = (user?.partyPokemon ?? []).slice(0, 6);
 
   return (
-    <div className="aidoru-page aidoru-page-battle battle-lobby-page pb-12">
-      <section className="battle-lobby-heading">
-        <div className="battle-lobby-heading-mark"><PokeballMark /></div>
-        <div>
-          <p className="hof-kicker">AIDORU arena</p>
-          <h1 className="battle-lobby-title">Pokémon Battle</h1>
-          <p className="battle-lobby-subtitle">Create a match or watch trainers fight live.</p>
-        </div>
-        <span className="battle-online-pill"><span className="battle-online-dot" />Online</span>
-      </section>
+    <div className="aidoru-page aidoru-page-battle arena-home">
+      <nav className="arena-navigation" aria-label="Battle navigation">
+        <button type="button" aria-pressed={view === "play"} onClick={() => setView("play")}>Play</button>
+        <button type="button" aria-pressed={view === "watch"} onClick={() => setView("watch")}>Spectate
+          {!query.isError && <span className="arena-live-count">{query.isLoading ? "…" : `${activeRooms.length} live`}</span>}
+        </button>
+        <a href="#arena-party" onClick={() => setPartyOpen(true)}>Your party</a>
+        <a href="#arena-guide" onClick={() => setGuideOpen(true)}>How to play</a>
+      </nav>
 
-      <section id="battle-room" className="battle-room-panel hof-panel">
-        <BattleLobbyBackdrop />
-        <div className="relative z-10">
-          <div className="battle-panel-heading">
-            <div>
-              <p className="hof-kicker">Battle room</p>
-              <h2 className="battle-panel-title">Find your next match</h2>
-            </div>
-            <div className="battle-room-count"><Users className="size-3.5" />{rooms.length} open</div>
-          </div>
+      <div className="arena-body">
+        <header className="arena-page-heading">
+          <p className="arena-eyebrow"><span /> AIDORU BATTLE CLUB</p>
+          <h1>{view === "watch" ? "A seat by the arena." : mode === "gyms" ? "Take on the Gym Circuit." : "Trainer battles"}</h1>
+          <p>{view === "watch" ? "Follow live matches. Every turn, from the sidelines." : "Your Pokémon. Your people. Your next challenge."}</p>
+        </header>
 
-          <div className="battle-view-tabs" role="tablist" aria-label="Battle room views">
-            <button type="button" role="tab" aria-selected={view === "play"} onClick={() => setView("play")} className={`battle-view-tab ${view === "play" ? "battle-view-tab-active" : ""}`}>
-              <Swords className="size-4" />Play
-            </button>
-            <button type="button" role="tab" aria-selected={view === "watch"} onClick={() => setView("watch")} className={`battle-view-tab ${view === "watch" ? "battle-view-tab-active" : ""}`}>
-              <Eye className="size-4" />Spectate <span className="battle-view-count">{activeRooms.length}</span>
-            </button>
-          </div>
+        {view === "play" && <div className="arena-mode-switch" role="group" aria-label="Battle mode">
+          <button type="button" aria-pressed={mode === "pvp"} onClick={() => setMode("pvp")}><Swords className="size-4" />Trainer PvP</button>
+          <button type="button" aria-pressed={mode === "gyms"} onClick={() => setMode("gyms")}><PokeballMark small />Gyms</button>
+        </div>}
 
-          {view === "play" ? (
+        <section id="battle-room" aria-label={view === "watch" ? "Live spectator feed" : "Start a battle"}>
+          {view === "play" && mode === "pvp" ? (
             <>
-              <div className="battle-play-copy">
-                <p>Create a match and send the room link to another signed-in trainer.</p>
-                <p className="battle-play-hint">The first trainer who opens your code joins automatically.</p>
+              <div className="arena-hero">
+                <div className="arena-hero-copy">
+                  <span className="arena-eyebrow">FRIENDLY PvP</span>
+                  <h2>Your next<br />rival awaits.</h2>
+                  <p>Bring your favourites.<br />Send a code. Make it a match.</p>
+                </div>
+                <div className="arena-hero-art">
+                  <span className="arena-art-orbit" aria-hidden="true" />
+                  <LobbyPokemonArt id={6} name="Charizard" />
+                  <span className="arena-hero-badge"><Swords className="size-3" />Made for your team</span>
+                </div>
               </div>
-              <button type="button" onClick={() => mutation.mutate()} disabled={mutation.isPending} className="battle-primary-button">
-                {mutation.isPending ? <LoaderCircle className="size-5 animate-spin" /> : <Plus className="size-5" />}
-                {mutation.isPending ? "Creating match…" : "Create a match"}
+              <button type="button" onClick={() => mutation.mutate()} disabled={mutation.isPending} className="battle-primary-button arena-create">
+                {mutation.isPending ? <LoaderCircle className="size-5 animate-spin" /> : null}
+                {mutation.isPending ? "Creating match…" : "Create a match"}<ArrowRight className="size-4" />
               </button>
-              {mutation.isError && <p className="battle-inline-error">{mutation.error instanceof Error ? mutation.error.message : "Unable to create a battle room."}</p>}
+              <p className="arena-create-note">One room code. Share it with your next rival.</p>
+              {mutation.isError && <p role="alert" className="battle-inline-error">{mutation.error instanceof Error ? mutation.error.message : "Unable to create a battle room."}</p>}
               <JoinBattleCard />
             </>
-          ) : (
-            <WatchRooms rooms={rooms} loading={query.isLoading} error={query.isError} onRetry={() => void query.refetch()} onCopy={copy} copied={copied} />
-          )}
-        </div>
-      </section>
+          ) : view === "watch" ? (
+            <><p className="arena-spectator-note"><Eye className="size-4" />Read-only viewing. Your party stays out of the match.</p>
+              <WatchRooms rooms={activeRooms} loading={query.isLoading} error={query.isError} onRetry={() => void query.refetch()} onCopy={copy} copied={copied} />
+              {copyError && <p role="alert" className="battle-inline-error">{copyError}</p>}</>
+          ) : null}
+        </section>
 
-      {view === "play" && <section className="hof-panel mt-5 p-5 sm:p-6">
+      {view === "play" && mode === "gyms" && <section className="arena-gyms">
         <div className="mb-4 flex items-end justify-between gap-3">
           <div><p className="hof-kicker">Badge circuit</p><h2 className="battle-panel-title">Challenge a gym</h2><p className="mt-2 text-sm leading-6 text-slate-300">Every gym keeps the same reliable battle controls, but has its own leader, team, theme, badge, and reward.</p></div>
           <span className="hidden rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-xs text-cyan-100 sm:inline-flex">{gyms.filter((gym) => gym.earned).length}/{gyms.length} badges</span>
         </div>
-        {gymQuery.isLoading ? <div className="battle-empty battle-empty-compact">Loading gyms…</div> : gymQuery.isError ? <div className="battle-inline-error">Start your Pokémon journey in WhatsApp to unlock the Gym Circuit.</div> : <div className="grid gap-3 sm:grid-cols-2">{gyms.map((gym) => <article key={gym.id} className="battle-gym-card p-4" style={{ "--gym-accent": gym.accent } as CSSProperties}><div className="flex items-start justify-between gap-3"><div><p className="text-xs uppercase tracking-[0.2em] text-slate-400">{gym.type} gym</p><h3 className="mt-1 font-display text-xl font-bold text-white">{gym.name}</h3><p className="mt-1 text-sm text-slate-300">Leader {gym.leader}</p></div><span className="rounded-full border border-white/10 px-2 py-1 text-xs text-slate-200">{gym.earned ? "Badge earned" : gym.unlocked ? "Unlocked" : "Locked"}</span></div><p className="mt-3 text-sm leading-6 text-slate-400">{gym.description}</p><div className="mt-4 flex items-center justify-between gap-3"><span className="text-xs text-cyan-100">{gym.badge} · {gym.rewardCoins.toLocaleString()} coins</span><button type="button" aria-label={`${gym.earned ? "Rematch" : "Challenge"} ${gym.name}`} disabled={!gym.unlocked || gymMutation.isPending} onClick={() => gymMutation.mutate(gym.id)} className="rounded-full px-4 py-2 text-sm font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40" style={{ background: gym.accent }}>{gymMutation.isPending ? "Opening…" : gym.earned ? "Rematch" : "Challenge"}</button></div></article>)}</div>}
+        {gymQuery.isLoading ? <div className="battle-empty battle-empty-compact">Loading gyms…</div> : gymQuery.isError ? <div role="alert" className="battle-inline-error">Gyms could not be loaded. <button type="button" onClick={() => void gymQuery.refetch()} className="underline">Try again</button>{!user && <> or <a href="/login" className="underline">sign in</a>.</>}</div> : gyms.length === 0 ? <p className="arena-party-message">No gyms are available right now. Check back soon.</p> : <div className="grid gap-3 sm:grid-cols-2">{gyms.map((gym) => <article key={gym.id} className="battle-gym-card p-4" style={{ "--gym-accent": gym.accent } as CSSProperties}><div className="flex items-start justify-between gap-3"><div><p className="text-xs uppercase tracking-[0.2em] text-slate-400">{gym.type} gym</p><h3 className="mt-1 font-display text-xl font-bold text-white">{gym.name}</h3><p className="mt-1 text-sm text-slate-300">Leader {gym.leader}</p></div><span className="rounded-full border border-white/10 px-2 py-1 text-xs text-slate-200">{gym.earned ? "Badge earned" : gym.unlocked ? "Unlocked" : "Locked"}</span></div><p className="mt-3 text-sm leading-6 text-slate-400">{gym.description}</p><div className="mt-4 flex items-center justify-between gap-3"><span className="text-xs text-cyan-100">{gym.badge} · {gym.rewardCoins.toLocaleString()} coins</span><button type="button" aria-label={`${gym.earned ? "Rematch" : "Challenge"} ${gym.name}`} disabled={!gym.unlocked || gymMutation.isPending} onClick={() => gymMutation.mutate(gym.id)} className="rounded-full px-4 py-2 text-sm font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40" style={{ background: gym.accent }}>{gymMutation.isPending ? "Opening…" : gym.earned ? "Rematch" : "Challenge"}</button></div></article>)}</div>}
         {gymMutation.isError && <p className="mt-3 battle-inline-error">{gymMutation.error instanceof Error ? gymMutation.error.message : "Unable to open the gym arena."}</p>}
       </section>}
 
-      {view === "play" && <section className="battle-watch-preview hof-panel">
-        <div>
-          <p className="hof-kicker">Spectator feed</p>
-          <h2 className="battle-panel-title">Spectate live battles</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-300">Spectate is read-only mode. You can follow the arena, combat log, party health, and every move without taking a trainer seat.</p>
-        </div>
-        <button type="button" onClick={() => setView("watch")} className="hof-button-secondary inline-flex items-center gap-2 whitespace-nowrap"><Eye className="size-4" />Open Spectate</button>
-      </section>}
+        <section id="arena-guide" className="arena-disclosure">
+          <button type="button" aria-expanded={guideOpen} aria-controls="arena-guide-content" onClick={() => setGuideOpen(!guideOpen)}>
+            <span>How to play</span><Plus className={guideOpen ? "arena-expanded size-4" : "size-4"} />
+          </button>
+          <div id="arena-guide-content" hidden={!guideOpen}>
+            <ol className="arena-guide-steps">
+              <li><span>01</span><div><h3>Bring your party</h3><p>Sign in with your Aidoru account. Choose up to six Pokémon in <a href="/journey">Pokémon Journey</a> before you start.</p></div></li>
+              <li><span>02</span><div><h3>Meet your rival</h3><p>Create a match and share its code, or enter a friend’s code below the create button. The first other trainer to open a waiting room joins the match.</p></div></li>
+              <li><span>03</span><div><h3>Make your move</h3><p>Ready up in the room. On your turn, attack, switch Pokémon, or use an available item. Keep your team standing to win.</p></div></li>
+              <li><span>04</span><div><h3>Or take a seat</h3><p>Open Spectate to follow a live battle without joining either team. For a solo challenge, try Gyms.</p></div></li>
+            </ol>
+          </div>
+        </section>
+        <section id="arena-party" className="arena-disclosure">
+          <button type="button" aria-expanded={partyOpen} aria-controls="arena-party-content" onClick={() => setPartyOpen(!partyOpen)}>
+            <span>Your party <small>{partyLoading ? "…" : partyError ? "—" : `${party.length}/6`}</small></span><Plus className={partyOpen ? "arena-expanded size-4" : "size-4"} />
+          </button>
+          <div id="arena-party-content" hidden={!partyOpen}>
+            {partyLoading ? <p className="arena-party-message" role="status">Loading your party…</p> : partyError ?
+              <div className="arena-party-message" role="alert"><p>Your party could not be loaded.</p><button type="button" onClick={() => void refreshParty()}>Try again</button></div> : !user ?
+              <p className="arena-party-message"><a href="/login">Sign in</a> to see your bot-synced Pokémon party.</p> : party.length === 0 ?
+              <p className="arena-party-message">Your team starts here. <a href="/journey">Choose your Pokémon in Journey →</a></p> :
+              <><div className="arena-party-grid">{party.map((pokemon, index) =>
+                <article key={pokemon.id} className="arena-party-card">
+                  <span className="arena-party-slot">{String(index + 1).padStart(2, "0")}{pokemon.id === user.leadPokemonId ? " · LEAD" : ""}</span>
+                  <LobbyPokemonArt id={pokemon.pokedexId} name={pokemon.displayName} fallback={pokemon.imageUrl} shiny={pokemon.shiny} />
+                  <h3>{pokemon.nickname || pokemon.displayName}</h3>
+                  <p>Lv. {pokemon.level} · {pokemon.primaryType}</p>
+                  <div className="arena-party-hp" role="progressbar" aria-label={`${pokemon.nickname || pokemon.displayName} HP`} aria-valuemin={0} aria-valuemax={Math.max(1, pokemon.maxHp)} aria-valuenow={Math.max(0, Math.min(pokemon.hp, Math.max(1, pokemon.maxHp)))}>
+                    <span style={{ width: `${Math.max(0, Math.min(100, pokemon.hp / Math.max(1, pokemon.maxHp) * 100))}%` }} />
+                  </div><small>{pokemon.hp}/{pokemon.maxHp} HP</small>
+                </article>)}</div><a href="/journey" className="arena-manage-party">Manage your party in Journey<ArrowRight className="size-4" /></a></>}
+          </div>
+        </section>
+        <footer className="arena-footer"><PokeballMark small /><span>Pokémon battles, the Aidoru way.</span></footer>
+      </div>
     </div>
   );
 }
@@ -178,10 +217,10 @@ function JoinBattleCard() {
       <div className="battle-divider"><span>or join with a code</span></div>
       <form onSubmit={join} className="battle-join-form">
         <label className="sr-only" htmlFor="battle-room-code">Room code</label>
-        <input id="battle-room-code" value={roomCode} onChange={(event) => setRoomCode(event.target.value.toUpperCase())} placeholder="6-character room code" className="battle-room-input" autoComplete="off" maxLength={64} />
+        <input id="battle-room-code" value={roomCode} onChange={(event) => { setRoomCode(event.target.value); setError(null); }} placeholder="Enter room code or paste a link" className="battle-room-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={2048} aria-invalid={!!error} aria-describedby={error ? "battle-join-error" : undefined} />
         <button type="submit" className="battle-secondary-button"><span>Join room</span><ArrowRight className="size-4" /></button>
       </form>
-      {error && <p className="battle-inline-error">{error}</p>}
+      {error && <p id="battle-join-error" role="alert" className="battle-inline-error">{error}</p>}
     </div>
   );
 }
@@ -191,7 +230,7 @@ function WatchRooms({ rooms, loading, error, onRetry, onCopy, copied }: { rooms:
   const waiting = rooms.filter((room) => room.status === "waiting");
   if (loading) return <div className="battle-empty battle-empty-compact"><LoaderCircle className="size-6 animate-spin text-cyan-200" />Scanning live rooms…</div>;
   if (error) return <div className="battle-empty battle-empty-compact text-rose-100"><span>The spectator feed is offline. Try again in a moment.</span><button type="button" onClick={onRetry} className="battle-secondary-button">Retry feed</button></div>;
-  if (rooms.length === 0) return <div className="battle-empty battle-empty-compact"><Eye className="size-6 text-cyan-200" /><span>No rooms are open yet. Create the first match.</span></div>;
+  if (rooms.length === 0) return <div className="battle-empty battle-empty-compact"><Eye className="size-6 text-cyan-200" /><span>No battles are live right now. Check back after trainers start a match.</span></div>;
   return (
     <div className="battle-watch-list">
       {active.length > 0 && <p className="battle-list-label"><span className="battle-live-dot" />Live now</p>}
@@ -239,20 +278,14 @@ function battleRoomPath(roomReference: string) {
   return `/battle?room=${encodeURIComponent(decodeRoomReference(roomReference))}`;
 }
 
-function BattleLobbyBackdrop() {
-  const pokemon = [
-    { name: "Pikachu", src: pokemonSpriteUrl(25), className: "battle-lobby-pokemon battle-lobby-pikachu" },
-    { name: "Dragonite", src: pokemonSpriteUrl(149), className: "battle-lobby-pokemon battle-lobby-dragonite" },
-    { name: "Charizard", src: pokemonSpriteUrl(6), className: "battle-lobby-pokemon battle-lobby-charizard" },
-    { name: "Jigglypuff", src: pokemonSpriteUrl(39), className: "battle-lobby-pokemon battle-lobby-jigglypuff" },
-  ];
-  return (
-    <div className="battle-lobby-backdrop" aria-hidden="true">
-      <div className="battle-lobby-nebula" /><div className="battle-lobby-grid" />
-      <div className="battle-lobby-particle-cloud">{Array.from({ length: 18 }, (_, index) => <i key={index} style={{ ["--particle-index" as string]: index, ["--particle-top" as string]: `${8 + index * 4.8}%`, ["--particle-left" as string]: `${3 + ((index * 17) % 94)}%` } as CSSProperties} />)}</div>
-      {pokemon.map((item) => <img key={item.name} className={item.className} src={item.src} alt="" />)}
-    </div>
-  );
+function LobbyPokemonArt({ id, name, fallback, shiny = false }: { id: number; name: string; fallback?: string; shiny?: boolean }) {
+  const artwork = pokemonOfficialArtworkUrl(id);
+  return <img key={`${id}-${shiny}`} src={shiny ? artwork.replace(/\/(\d+)\.png$/, "/shiny/$1.png") : artwork}
+    alt={name} loading="lazy" decoding="async" onError={(event) => {
+      const image = event.currentTarget;
+      if (!image.dataset["fallback"]) { image.dataset["fallback"] = "true"; image.src = fallback || pokemonSpriteUrl(id); }
+      else { image.style.visibility = "hidden"; }
+    }} />;
 }
 
 function TrainerMini({ name, avatar, align = "left" }: { name: string; avatar: string | null; align?: "left" | "right" }) {
