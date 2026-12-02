@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Outlet, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, Clipboard, Eye, LoaderCircle, Plus, Swords } from "lucide-react";
+import { ArrowRight, Check, Clipboard, Eye, LoaderCircle } from "lucide-react";
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { AppShell, PokeballMark } from "@/components/aidoru/AppShell";
 import { useSession } from "@/components/aidoru/session";
@@ -45,11 +45,8 @@ function BattleLobbyPage() {
 
 function BattleLobby() {
   const queryClient = useQueryClient();
-  const { data: user, isLoading: partyLoading, isError: partyError, refetch: refreshParty } = useSession();
-  const [view, setView] = useState<"play" | "watch">("play");
-  const [mode, setMode] = useState<"pvp" | "gyms">("pvp");
-  const [partyOpen, setPartyOpen] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(false);
+  const { data: user } = useSession();
+  const [view, setView] = useState<"play" | "watch" | "gyms" | "raids">("play");
   const [copyError, setCopyError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   useEffect(() => {
@@ -75,7 +72,7 @@ function BattleLobby() {
       window.location.assign(battleRoomPath(room.code));
     },
   });
-  const gymQuery = useQuery({ queryKey: ["aidoru", "gyms"], queryFn: () => listGyms(), retry: false });
+  const gymQuery = useQuery({ queryKey: ["aidoru", "gyms"], queryFn: () => listGyms(), enabled: view === "gyms", retry: false });
   const gymMutation = useMutation({
     mutationFn: (gymId: string) => openGym({ data: { gymId } }),
     onSuccess: (room) => window.location.assign(battleRoomPath(room.code)),
@@ -92,7 +89,6 @@ function BattleLobby() {
       window.setTimeout(() => setCopied((current) => current === key ? null : current), 1600);
     }).catch(() => setCopyError("The link could not be copied. You can still share the room code."));
   };
-  const party = (user?.partyPokemon ?? []).slice(0, 6);
 
   return (
     <div className="aidoru-page aidoru-page-battle arena-home">
@@ -101,24 +97,19 @@ function BattleLobby() {
         <button type="button" aria-pressed={view === "watch"} onClick={() => setView("watch")}>Spectate
           {!query.isError && <span className="arena-live-count">{query.isLoading ? "…" : `${activeRooms.length} live`}</span>}
         </button>
-        <a href="#arena-party" onClick={() => setPartyOpen(true)}>Your party</a>
-        <a href="#arena-guide" onClick={() => setGuideOpen(true)}>How to play</a>
+        <button type="button" aria-pressed={view === "gyms"} onClick={() => setView("gyms")}>Gyms</button>
+        <button type="button" aria-pressed={view === "raids"} onClick={() => setView("raids")}>Raids</button>
       </nav>
 
       <div className="arena-body">
         <header className="arena-page-heading">
           <p className="arena-eyebrow"><span /> AIDORU BATTLE CLUB</p>
-          <h1>{view === "watch" ? "A seat by the arena." : mode === "gyms" ? "Take on the Gym Circuit." : "Trainer battles"}</h1>
-          <p>{view === "watch" ? "Follow live matches. Every turn, from the sidelines." : "Your Pokémon. Your people. Your next challenge."}</p>
+          <h1>{view === "watch" ? "A seat by the arena." : view === "gyms" ? "Take on the Gym Circuit." : view === "raids" ? "Raid battles" : "Trainer battles"}</h1>
+          <p>{view === "watch" ? "Follow live matches. Every turn, from the sidelines." : view === "gyms" ? "Challenge a leader. Collect your next badge." : view === "raids" ? "Raid battles are currently unavailable." : "Your Pokémon. Your people. Your next challenge."}</p>
         </header>
 
-        {view === "play" && <div className="arena-mode-switch" role="group" aria-label="Battle mode">
-          <button type="button" aria-pressed={mode === "pvp"} onClick={() => setMode("pvp")}><Swords className="size-4" />Trainer PvP</button>
-          <button type="button" aria-pressed={mode === "gyms"} onClick={() => setMode("gyms")}><PokeballMark small />Gyms</button>
-        </div>}
-
-        <section id="battle-room" aria-label={view === "watch" ? "Live spectator feed" : "Start a battle"}>
-          {view === "play" && mode === "pvp" ? (
+        {(view === "play" || view === "watch") && <section id="battle-room" aria-label={view === "watch" ? "Live spectator feed" : "Start a battle"}>
+          {view === "play" ? (
             <>
               <div className="arena-hero">
                 <div className="arena-hero-copy">
@@ -128,8 +119,7 @@ function BattleLobby() {
                 </div>
                 <div className="arena-hero-art">
                   <span className="arena-art-orbit" aria-hidden="true" />
-                  <LobbyPokemonArt id={6} name="Charizard" />
-                  <span className="arena-hero-badge"><Swords className="size-3" />Made for your team</span>
+                  <LobbyPokemonArt id={448} name="Lucario" />
                 </div>
               </div>
               <button type="button" onClick={() => mutation.mutate()} disabled={mutation.isPending} className="battle-primary-button arena-create">
@@ -141,13 +131,13 @@ function BattleLobby() {
               <JoinBattleCard />
             </>
           ) : view === "watch" ? (
-            <><p className="arena-spectator-note"><Eye className="size-4" />Read-only viewing. Your party stays out of the match.</p>
+            <><p className="arena-spectator-note"><Eye className="size-4" />Read-only viewing. Follow the match from the sidelines.</p>
               <WatchRooms rooms={activeRooms} loading={query.isLoading} error={query.isError} onRetry={() => void query.refetch()} onCopy={copy} copied={copied} />
               {copyError && <p role="alert" className="battle-inline-error">{copyError}</p>}</>
           ) : null}
-        </section>
+        </section>}
 
-      {view === "play" && mode === "gyms" && <section className="arena-gyms">
+      {view === "gyms" && <section className="arena-gyms">
         <div className="mb-4 flex items-end justify-between gap-3">
           <div><p className="hof-kicker">Badge circuit</p><h2 className="battle-panel-title">Challenge a gym</h2><p className="mt-2 text-sm leading-6 text-slate-300">Every gym keeps the same reliable battle controls, but has its own leader, team, theme, badge, and reward.</p></div>
           <span className="hidden rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-xs text-cyan-100 sm:inline-flex">{gyms.filter((gym) => gym.earned).length}/{gyms.length} badges</span>
@@ -156,40 +146,12 @@ function BattleLobby() {
         {gymMutation.isError && <p className="mt-3 battle-inline-error">{gymMutation.error instanceof Error ? gymMutation.error.message : "Unable to open the gym arena."}</p>}
       </section>}
 
-        <section id="arena-guide" className="arena-disclosure">
-          <button type="button" aria-expanded={guideOpen} aria-controls="arena-guide-content" onClick={() => setGuideOpen(!guideOpen)}>
-            <span>How to play</span><Plus className={guideOpen ? "arena-expanded size-4" : "size-4"} />
-          </button>
-          <div id="arena-guide-content" hidden={!guideOpen}>
-            <ol className="arena-guide-steps">
-              <li><span>01</span><div><h3>Bring your party</h3><p>Sign in with your Aidoru account. Choose up to six Pokémon in <a href="/journey">Pokémon Journey</a> before you start.</p></div></li>
-              <li><span>02</span><div><h3>Meet your rival</h3><p>Create a match and share its code, or enter a friend’s code below the create button. The first other trainer to open a waiting room joins the match.</p></div></li>
-              <li><span>03</span><div><h3>Make your move</h3><p>Ready up in the room. On your turn, attack, switch Pokémon, or use an available item. Keep your team standing to win.</p></div></li>
-              <li><span>04</span><div><h3>Or take a seat</h3><p>Open Spectate to follow a live battle without joining either team. For a solo challenge, try Gyms.</p></div></li>
-            </ol>
-          </div>
-        </section>
-        <section id="arena-party" className="arena-disclosure">
-          <button type="button" aria-expanded={partyOpen} aria-controls="arena-party-content" onClick={() => setPartyOpen(!partyOpen)}>
-            <span>Your party <small>{partyLoading ? "…" : partyError ? "—" : `${party.length}/6`}</small></span><Plus className={partyOpen ? "arena-expanded size-4" : "size-4"} />
-          </button>
-          <div id="arena-party-content" hidden={!partyOpen}>
-            {partyLoading ? <p className="arena-party-message" role="status">Loading your party…</p> : partyError ?
-              <div className="arena-party-message" role="alert"><p>Your party could not be loaded.</p><button type="button" onClick={() => void refreshParty()}>Try again</button></div> : !user ?
-              <p className="arena-party-message"><a href="/login">Sign in</a> to see your bot-synced Pokémon party.</p> : party.length === 0 ?
-              <p className="arena-party-message">Your team starts here. <a href="/journey">Choose your Pokémon in Journey →</a></p> :
-              <><div className="arena-party-grid">{party.map((pokemon, index) =>
-                <article key={pokemon.id} className="arena-party-card">
-                  <span className="arena-party-slot">{String(index + 1).padStart(2, "0")}{pokemon.id === user.leadPokemonId ? " · LEAD" : ""}</span>
-                  <LobbyPokemonArt id={pokemon.pokedexId} name={pokemon.displayName} fallback={pokemon.imageUrl} shiny={pokemon.shiny} />
-                  <h3>{pokemon.nickname || pokemon.displayName}</h3>
-                  <p>Lv. {pokemon.level} · {pokemon.primaryType}</p>
-                  <div className="arena-party-hp" role="progressbar" aria-label={`${pokemon.nickname || pokemon.displayName} HP`} aria-valuemin={0} aria-valuemax={Math.max(1, pokemon.maxHp)} aria-valuenow={Math.max(0, Math.min(pokemon.hp, Math.max(1, pokemon.maxHp)))}>
-                    <span style={{ width: `${Math.max(0, Math.min(100, pokemon.hp / Math.max(1, pokemon.maxHp) * 100))}%` }} />
-                  </div><small>{pokemon.hp}/{pokemon.maxHp} HP</small>
-                </article>)}</div><a href="/journey" className="arena-manage-party">Manage your party in Journey<ArrowRight className="size-4" /></a></>}
-          </div>
-        </section>
+        {view === "raids" && <section className="arena-maintenance" role="status" aria-live="polite">
+          <PokeballMark />
+          <h2>Under maintenance</h2>
+          <p>Raids are temporarily unavailable. Please check back later.</p>
+          <button type="button" className="battle-secondary-button" onClick={() => setView("play")}>Back to Play<ArrowRight className="size-4" /></button>
+        </section>}
         <footer className="arena-footer"><PokeballMark small /><span>Pokémon battles, the Aidoru way.</span></footer>
       </div>
     </div>
