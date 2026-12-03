@@ -11,7 +11,7 @@ import type { BattleRoomSummary, PokemonRaidSummary } from "@/lib/game";
 import { POKEMON_PLACEHOLDER, pokemonOfficialArtworkUrl, pokemonSpriteUrl } from "@/lib/pokemon-api";
 
 const BATTLE_PREVIEW_IMAGE =
-  "https://raw.githubusercontent.com/kelin132/aidoruweb1/main/public/aidoru-battle-preview.jpg";
+  "https://aidoru.zone.id/raid-preview.png";
 
 export const Route = createFileRoute("/battle")({
   head: () => ({
@@ -24,8 +24,8 @@ export const Route = createFileRoute("/battle")({
         content: "Create a Pokémon battle room, join with a code, or watch an active arena.",
       },
       { property: "og:image", content: BATTLE_PREVIEW_IMAGE },
-      { property: "og:image:alt", content: "AIDORU Pokémon battle artwork" },
-      { property: "og:image:type", content: "image/jpeg" },
+      { property: "og:image:alt", content: "AIDORU Pokémon raid artwork" },
+      { property: "og:image:type", content: "image/png" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:image", content: BATTLE_PREVIEW_IMAGE },
     ],
@@ -49,9 +49,20 @@ function BattleLobby() {
   const [view, setView] = useState<"play" | "watch" | "gyms" | "raids">("play");
   const [copyError, setCopyError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const selectView = (next: "play" | "watch" | "gyms" | "raids") => {
+    setView(next);
+    const url = new URL(window.location.href);
+    if (next === "play") url.searchParams.delete("view");
+    else url.searchParams.set("view", next);
+    window.history.replaceState({}, "", url);
+  };
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const roomId = params.get("room") || params.get("code");
+    const requestedView = params.get("view");
+    if (requestedView === "play" || requestedView === "watch" || requestedView === "gyms" || requestedView === "raids") {
+      setView(requestedView);
+    }
     if (roomId) window.location.replace(`/battle/${encodeURIComponent(decodeRoomReference(roomId))}`);
   }, []);
 
@@ -117,10 +128,10 @@ function BattleLobby() {
   return (
     <div className="aidoru-page aidoru-page-battle arena-home">
       <nav className="arena-navigation" aria-label="Battle navigation">
-        <button type="button" aria-pressed={view === "play"} onClick={() => setView("play")}>Play</button>
-        <button type="button" aria-pressed={view === "watch"} onClick={() => setView("watch")}>Spectate</button>
-        <button type="button" aria-pressed={view === "gyms"} onClick={() => setView("gyms")}>Gyms</button>
-        <button type="button" aria-pressed={view === "raids"} onClick={() => setView("raids")}>Raids</button>
+        <button type="button" aria-pressed={view === "play"} onClick={() => selectView("play")}>Play</button>
+        <button type="button" aria-pressed={view === "watch"} onClick={() => selectView("watch")}>Spectate</button>
+        <button type="button" aria-pressed={view === "gyms"} onClick={() => selectView("gyms")}>Gyms</button>
+        <button type="button" aria-pressed={view === "raids"} onClick={() => selectView("raids")}>Raids</button>
       </nav>
 
       <div className="arena-body">
@@ -237,28 +248,27 @@ function RaidLobby({
     onJoin(normalized);
   };
   return (
-    <section className="space-y-8 pb-10" aria-labelledby="raid-lobby-title">
-      <div className="overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#17212b] via-[#11131d] to-[#211733] p-5 sm:p-8">
+    <section className="raid-lobby space-y-8 pb-10" aria-labelledby="raid-lobby-title">
+      <div className="raid-lobby-hero">
         <p className="text-xs font-bold uppercase tracking-[.28em] text-cyan-200">AIDORU co-op raids</p>
         <h2 id="raid-lobby-title" className="mt-2 font-display text-3xl font-extrabold text-white sm:text-4xl">Take on a legendary together.</h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">Build a team of 2 or 4 trainers. Each player takes one turn, the raid boss strikes back, then the next teammate chooses a move.</p>
-        <div className="mt-4 flex flex-wrap gap-2 text-xs text-slate-200">
-          <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1.5">Your full party joins</span>
-          <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1.5">12,000 Pokémon XP on victory</span>
-          <span className="rounded-full border border-amber-200/20 bg-amber-200/5 px-3 py-1.5 text-amber-100">Healing items disabled</span>
+        <div className="raid-lobby-stats mt-4">
+          <span>Your full party joins</span>
+          <span>12,000 Pokémon XP on victory</span>
+          <span className="is-warning">Healing items disabled</span>
         </div>
       </div>
       <div>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div><p className="hof-kicker">Choose your raid boss</p><h3 className="battle-panel-title">Pick a legendary</h3></div>
-          <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[.03] p-1" aria-label="Raid party size">
-            {[2, 4].map((size) => <button key={size} type="button" aria-pressed={teamSize === size} onClick={() => setTeamSize(size as 2 | 4)} className={`rounded-xl px-4 py-2 text-sm font-bold transition ${teamSize === size ? "bg-cyan-200 text-slate-950" : "text-slate-300 hover:bg-white/5"}`}>{size} trainers</button>)}
+          <div className="raid-team-size" aria-label="Raid party size">
+            {[2, 4].map((size) => <button key={size} type="button" aria-pressed={teamSize === size} onClick={() => setTeamSize(size as 2 | 4)} className={teamSize === size ? "is-selected" : ""}>{size} trainers</button>)}
           </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {RAID_BOSS_OPTIONS.map((boss) => <button key={boss.id} type="button" aria-pressed={bossId === boss.id} onClick={() => setBossId(boss.id)} className={`group relative overflow-hidden rounded-3xl border p-4 text-left transition ${bossId === boss.id ? "border-cyan-200/65 bg-cyan-200/[.08] shadow-[0_0_28px_rgba(34,211,238,.08)]" : "border-white/10 bg-white/[.025] hover:border-white/20"}`}>
-            <span className="absolute inset-x-0 top-0 h-1" style={{ background: boss.color }} />
-            <div className="flex h-32 items-center justify-center rounded-2xl bg-gradient-to-br from-white/[.08] to-transparent">
+        <div className="raid-boss-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {RAID_BOSS_OPTIONS.map((boss) => <button key={boss.id} type="button" aria-pressed={bossId === boss.id} onClick={() => setBossId(boss.id)} className={`raid-boss-card group relative overflow-hidden rounded-3xl p-4 text-left transition ${bossId === boss.id ? "is-selected" : ""}`}>
+            <div className="raid-boss-card-art flex h-32 items-center justify-center rounded-2xl">
               <img src={boss.image} alt={boss.name} onError={(event) => fallbackRaidBossImage(event, boss.id)} className="h-32 w-36 object-contain transition duration-300 group-hover:scale-110" />
             </div>
             <div className="mt-3 flex items-center justify-between gap-2"><span className="font-display text-lg font-bold text-white">{boss.name}</span><span className="text-[10px] uppercase tracking-wider text-slate-400">{boss.type}</span></div>
@@ -266,20 +276,20 @@ function RaidLobby({
           </button>)}
         </div>
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <button type="button" disabled={!userSignedIn || creating} onClick={() => onCreate({ bossId, teamSize })} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-cyan-200 px-6 font-display font-extrabold text-slate-950 transition hover:bg-cyan-100 disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="button" disabled={!userSignedIn || creating} onClick={() => onCreate({ bossId, teamSize })} className="raid-create-button inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-6 font-display font-extrabold transition disabled:cursor-not-allowed disabled:opacity-50">
             {creating ? <><LoaderCircle className="size-4 animate-spin" />Opening raid…</> : <><span>Open {teamSize}-trainer raid</span><ArrowRight className="size-4" /></>}
           </button>
           {!userSignedIn && <a href="/login?returnTo=%2Fbattle" className="text-sm text-cyan-100 underline underline-offset-4">Sign in to raid</a>}
         </div>
         {createError && <p role="alert" className="mt-3 text-sm text-rose-200">{createError}</p>}
       </div>
-      <div className="rounded-3xl border border-white/10 bg-white/[.025] p-4 sm:p-6">
+      <div className="raid-room-panel p-4 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><p className="hof-kicker">Join a team</p><h3 className="battle-panel-title">Raid rooms</h3></div>
           <form onSubmit={joinByCode} className="flex w-full gap-2 sm:w-auto">
             <label className="sr-only" htmlFor="raid-room-code">Raid code</label>
-            <input id="raid-room-code" value={code} onChange={(event) => { setCode(event.target.value.toUpperCase()); setCodeError(null); }} placeholder="Enter invite code" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white outline-none focus:border-cyan-200/60 sm:w-48" autoComplete="off" autoCapitalize="characters" maxLength={64} />
-            <button disabled={!userSignedIn || joining} className="rounded-xl border border-white/10 px-4 text-sm font-bold text-white disabled:opacity-50">{joining ? "Joining…" : "Join"}</button>
+            <input id="raid-room-code" value={code} onChange={(event) => { setCode(event.target.value.toUpperCase()); setCodeError(null); }} placeholder="Enter invite code" className="raid-code-input min-w-0 flex-1 rounded-xl px-3 py-2 text-sm outline-none sm:w-48" autoComplete="off" autoCapitalize="characters" maxLength={64} />
+            <button disabled={!userSignedIn || joining} className="raid-code-join px-4 text-sm font-bold disabled:opacity-50">{joining ? "Joining…" : "Join"}</button>
           </form>
         </div>
         {(codeError || joinError) && <p role="alert" className="mt-3 text-sm text-rose-200">{codeError || joinError}</p>}
@@ -288,11 +298,11 @@ function RaidLobby({
             : loading ? <div className="mt-5 flex items-center gap-2 text-sm text-slate-400"><LoaderCircle className="size-4 animate-spin" />Looking for teams…</div>
               : rooms.length === 0 ? <p className="mt-5 text-sm text-slate-400">No raid teams are open yet. Start one and invite your friends with its code.</p>
                 : <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  {rooms.map((room) => <article key={room.id} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/20 p-3">
+                  {rooms.map((room) => <article key={room.id} className="raid-room-card flex items-center gap-3 rounded-2xl p-3">
                     <img src={room.boss.imageUrl} alt="" onError={(event) => fallbackRaidBossImage(event, room.boss.id)} className="h-16 w-16 shrink-0 object-contain" />
                     <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="text-white">{room.boss.name}</strong><span className="text-xs text-slate-400">{room.members.length}/{room.teamSize} trainers</span></div><p className="mt-1 truncate text-xs text-slate-400">{room.members.map((member) => member.name).join(" · ") || "Team assembling"} · code {room.code}</p></div>
-                    {room.status === "waiting" && room.members.length < room.teamSize ? <button type="button" disabled={joining} onClick={() => onJoin(room.code)} className="rounded-xl bg-cyan-200 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">{joining ? "Joining…" : "Join team"}</button>
-                      : <a href={`/raid/${encodeURIComponent(room.code)}`} className="rounded-xl border border-white/10 px-3 py-2 text-xs font-bold text-white">{room.status === "active" ? "Spectate" : "View"}</a>}
+                     {room.status === "waiting" && room.members.length < room.teamSize ? <button type="button" disabled={joining} onClick={() => onJoin(room.code)} className="raid-room-action is-primary px-3 py-2 text-xs font-bold disabled:opacity-50">{joining ? "Joining…" : "Join team"}</button>
+                       : <a href={`/raid/${encodeURIComponent(room.code)}`} className="raid-room-action px-3 py-2 text-xs font-bold">{room.status === "active" ? "Spectate" : "View"}</a>}
                   </article>)}
                 </div>}
       </div>

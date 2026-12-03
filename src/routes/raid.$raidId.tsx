@@ -1,18 +1,27 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, Copy, LoaderCircle, Shield } from "lucide-react";
+import { ArrowLeft, Check, Copy, LoaderCircle, Music2, Shield, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/aidoru/AppShell";
 import { POKEMON_PLACEHOLDER, pokemonAnimatedSpriteUrl, pokemonOfficialArtworkUrl, pokemonOfficialSpriteUrl, pokemonSpriteUrl } from "@/lib/pokemon-api";
 import { fetchPokemonRaidRoom, joinPokemonRaidRoom, takePokemonRaidAction } from "@/lib/aidoru.functions";
 import type { BattlePokemon, PokemonRaidAction, PokemonRaidBoss, PokemonRaidRoom } from "@/lib/game";
 
+const RAID_PREVIEW_IMAGE = "https://aidoru.zone.id/raid-preview.png";
+
 export const Route = createFileRoute("/raid/$raidId")({
   head: () => ({
     meta: [
       { title: "Pokémon Raid — AIDORU" },
       { name: "description", content: "Team up with other trainers to take down a legendary raid boss." },
+      { property: "og:title", content: "AIDORU Pokémon Raids" },
+      { property: "og:description", content: "Join a team of 2 or 4 trainers and battle a legendary Pokémon together." },
+      { property: "og:image", content: RAID_PREVIEW_IMAGE },
+      { property: "og:image:alt", content: "AIDORU Pokémon raid artwork" },
+      { property: "og:image:type", content: "image/png" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: RAID_PREVIEW_IMAGE },
     ],
   }),
   component: PokemonRaidPage,
@@ -38,6 +47,7 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
   const [copied, setCopied] = useState(false);
   const [watchTab, setWatchTab] = useState<"latest" | "movesets" | "feed">("movesets");
   const [battleMotion, setBattleMotion] = useState<"idle" | "trainers" | "boss" | "exchange">("idle");
+  const [combatEffect, setCombatEffect] = useState<{ id: string; text: string; damage: string | null } | null>(null);
   const query = useQuery({
     queryKey,
     queryFn: () => load({ data: { reference } }),
@@ -50,6 +60,7 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
   });
   const animationRoom = query.data as PokemonRaidRoom | undefined;
   const recentActionLog = animationRoom?.log.slice(-4).join(" ") ?? "";
+  const combatEvent = animationRoom?.log.slice(-6).reverse().find((line) => / used .+ for [\d,]+ damage|struck back for [\d,]+ damage/i.test(line)) ?? "";
   const animationStatus = animationRoom?.status;
   const animationRound = animationRoom?.round;
   const mutation = useMutation({
@@ -85,6 +96,17 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
     const timer = window.setTimeout(() => setBattleMotion("idle"), 820);
     return () => window.clearTimeout(timer);
   }, [recentActionLog, animationRound, animationStatus]);
+  useEffect(() => {
+    if (!combatEvent || animationStatus !== "active") {
+      setCombatEffect(null);
+      return;
+    }
+    const damage = combatEvent.match(/for ([\d,]+) damage/i)?.[1] ?? null;
+    const id = `${animationRound ?? 0}:${combatEvent}`;
+    setCombatEffect({ id, text: combatEvent, damage });
+    const timer = window.setTimeout(() => setCombatEffect(null), 1450);
+    return () => window.clearTimeout(timer);
+  }, [combatEvent, animationRound, animationStatus]);
 
   if (query.isLoading) return <RaidState icon={<LoaderCircle className="size-7 animate-spin" />} title="Opening the raid…" />;
   if (query.isError || !query.data) return <RaidState icon={<Shield className="size-7" />} title={query.error instanceof Error ? query.error.message : "This raid is not available."} />;
@@ -119,6 +141,7 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
           <span className={`raid-status-light ${room.status}`} />
           {room.status === "active" ? "Raid in progress" : room.status === "waiting" ? "Assembling the team" : room.status === "won" ? "Raid cleared" : "Raid ended"}
         </div>
+        <div className="raid-audio-control"><RaidSoundscape room={room} /></div>
         <div className="raid-boss-hud">
           <div className="raid-boss-title"><strong>{room.boss.name}</strong><span>Lv. {room.boss.level}</span></div>
           <div className="raid-boss-health">
@@ -127,9 +150,10 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
             <span className="raid-health-value">{room.boss.hp.toLocaleString()} / {room.boss.maxHp.toLocaleString()} HP</span>
           </div>
         </div>
-        <div className="raid-stage-message" aria-live="polite">
-          {lastAction ?? (room.status === "waiting" ? "Waiting for trainers to join…" : room.status === "won" ? `${room.boss.name} was defeated!` : `${room.boss.name} is ready to battle`)}
+        <div key={combatEffect?.id ?? lastAction} className={`raid-stage-message ${combatEffect ? "is-impact" : ""}`} aria-live="polite">
+          {combatEffect?.text ?? lastAction ?? (room.status === "waiting" ? "Waiting for trainers to join…" : room.status === "won" ? `${room.boss.name} was defeated!` : `${room.boss.name} is ready to battle`)}
         </div>
+        {combatEffect?.damage && <span key={combatEffect.id} className="raid-damage-pop" aria-hidden="true">−{combatEffect.damage}</span>}
         <div className="raid-player-platform" aria-hidden="true" />
         <div className="raid-team-on-field" aria-label="Active Pokémon on the field">
           {room.members.map((member, index) => {
@@ -155,7 +179,7 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
 
       <section className="raid-watch-content">
         <div className="raid-watch-title">
-          <h1>Watching this raid</h1>
+          <h1>{me ? "Raid battle" : "Watching this raid"}</h1>
           <span className="raid-turn-caption">{myTurn ? "Your turn to move" : room.status === "active" ? `${currentTrainer?.name ?? "Next trainer"}'s turn` : room.status === "waiting" ? "Gather your team" : room.status === "won" ? "Victory" : "Battle complete"}</span>
         </div>
         <div className="raid-watch-actions">
@@ -211,14 +235,17 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
               </div>
             )}
             {myTurn && activePokemon ? (
+              <>
+              <div className="raid-move-prompt"><span>YOUR TURN</span><strong>Choose a move for {activePokemon.displayName}</strong></div>
               <div className="raid-move-grid" aria-label="Choose a damaging move">
                 {activePokemon.moves.map((move, index) => (
-                  <button key={`${move.name}-${index}`} type="button" disabled={mutation.isPending} onClick={() => perform({ type: "move", moveIndex: index })}>
+                  <button key={`${move.name}-${index}`} type="button" aria-label={`Use ${move.name}, ${move.type} type, power ${move.power}`} className={`raid-move-button raid-type-${move.type.toLowerCase().replace(/[^a-z]/g, "")}`} disabled={mutation.isPending} onClick={() => perform({ type: "move", moveIndex: index })}>
                     <span className="raid-move-heading"><strong>{move.name}</strong><span>{move.type}</span></span>
                     <small>Power {move.power} · Accuracy {move.accuracy ?? 100}%</small>
                   </button>
                 ))}
               </div>
+              </>
             ) : room.status === "active" ? (
               <p className="raid-waiting-turn">{me ? `Waiting for ${currentTrainer?.name ?? "your teammate"} to choose a move.` : `Waiting for ${currentTrainer?.name ?? "the next trainer"} to choose a move.`}</p>
             ) : room.status === "won" ? (
@@ -267,6 +294,86 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
       </section>
       {joinMutation.isPending && <div className="sr-only" aria-live="polite">Joining raid team</div>}
     </div>
+  );
+}
+
+function RaidSoundscape({ room }: { room: PokemonRaidRoom }) {
+  const [enabled, setEnabled] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const musicRef = useRef<HTMLAudioElement | null>(null);
+  const cryRef = useRef<HTMLAudioElement | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const previousLogLength = useRef(room.log.length);
+
+  const toggleSound = () => {
+    const music = musicRef.current ?? new Audio("/battle-music/mus_vs_wild.mp3");
+    musicRef.current = music;
+    music.loop = true;
+    music.volume = 0.16;
+    if (enabled && !autoplayBlocked) {
+      music.pause();
+      setEnabled(false);
+      return;
+    }
+    setEnabled(true);
+    void music.play()
+      .then(() => setAutoplayBlocked(false))
+      .catch(() => setAutoplayBlocked(true));
+  };
+
+  useEffect(() => {
+    if (!enabled) {
+      previousLogLength.current = room.log.length;
+      return;
+    }
+    const newLines = room.log.slice(previousLogLength.current);
+    previousLogLength.current = room.log.length;
+    const attack = [...newLines].reverse().find((line) => / used .+ for [\d,]+ damage|struck back for [\d,]+ damage/i.test(line));
+    if (!attack) return;
+
+    const allPokemon = room.members.flatMap((member) => member.party);
+    const pokemon = allPokemon.find((entry) => {
+      const names = [entry.displayName, entry.name].filter(Boolean).map((name) => name.toLowerCase());
+      return names.some((name) => name.length > 1 && attack.toLowerCase().includes(name));
+    });
+    const pokedexId = Number(pokemon?.pokedexId || room.boss.pokedexId);
+    if (pokedexId > 0) {
+      const cry = cryRef.current ?? new Audio();
+      cryRef.current = cry;
+      cry.src = `https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/${pokedexId}.ogg`;
+      cry.volume = 0.3;
+      cry.currentTime = 0;
+      void cry.play().catch(() => undefined);
+    }
+
+    const AudioContextCtor = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextCtor) return;
+    audioContextRef.current ??= new AudioContextCtor();
+    const context = audioContextRef.current;
+    void context.resume().catch(() => undefined);
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = /struck back/i.test(attack) ? "sawtooth" : "triangle";
+    oscillator.frequency.setValueAtTime(/struck back/i.test(attack) ? 175 : 440, context.currentTime);
+    oscillator.frequency.exponentialRampToValueAtTime(/struck back/i.test(attack) ? 82 : 660, context.currentTime + 0.16);
+    gain.gain.setValueAtTime(0.035, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.18);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.19);
+  }, [enabled, room.boss.pokedexId, room.log, room.members]);
+
+  useEffect(() => () => {
+    musicRef.current?.pause();
+    cryRef.current?.pause();
+    void audioContextRef.current?.close().catch(() => undefined);
+  }, []);
+
+  return (
+    <button type="button" className={`raid-audio-toggle ${enabled && !autoplayBlocked ? "is-on" : ""}`} onClick={toggleSound} aria-pressed={enabled && !autoplayBlocked} aria-label={enabled && !autoplayBlocked ? "Turn raid music and Pokémon cries off" : "Turn raid music and Pokémon cries on"}>
+      {enabled && !autoplayBlocked ? <Music2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
+      <span>{autoplayBlocked ? "Tap for sound" : enabled ? "Sound on" : "Sound off"}</span>
+    </button>
   );
 }
 
