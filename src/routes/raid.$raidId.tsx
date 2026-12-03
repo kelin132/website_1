@@ -45,7 +45,6 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
   const pending = useRef(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [watchTab, setWatchTab] = useState<"latest" | "movesets" | "feed">("movesets");
   const [battleMotion, setBattleMotion] = useState<"idle" | "trainers" | "boss" | "exchange">("idle");
   const [combatEffect, setCombatEffect] = useState<{ id: string; text: string; damage: string | null } | null>(null);
   const query = useQuery({
@@ -126,8 +125,6 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
     mutation.mutate(action, { onError: (error) => setNotice(error instanceof Error ? error.message : "That raid action failed.") });
   };
   const activePokemon = me?.party[me.activeIndex] ?? null;
-  const visibleMember = me ?? currentTrainer ?? room.members[0];
-  const visiblePokemon = visibleMember?.party?.[visibleMember.activeIndex];
   const healthPercent = Math.max(0, Math.min(100, room.boss.hp / room.boss.maxHp * 100));
   const lastAction = room.log.at(-1);
 
@@ -165,7 +162,7 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
             return (
               <figure key={`${room.code}-field-${index}`} className={`raid-field-trainer ${currentTurn ? "is-current-turn" : ""} ${pokemon.hp <= 0 ? "is-fainted" : ""}`}>
                 <AnimatedRaidPokemon pokemon={pokemon} side="me" alt={`${pokemon.displayName}, ${member.name}'s active Pokémon`} />
-                <figcaption>{member.name}</figcaption>
+                <figcaption aria-label={`${member.name}'s Pokémon`}>{index + 1}</figcaption>
                 <span className="raid-trainer-hp"><span style={{ width: `${hp}%` }} /></span>
               </figure>
             );
@@ -179,17 +176,14 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
 
       <section className="raid-watch-content">
         <div className="raid-watch-title">
-          <h1>{me ? "Raid battle" : "Watching this raid"}</h1>
-          <span className="raid-turn-caption">{myTurn ? "Your turn to move" : room.status === "active" ? `${currentTrainer?.name ?? "Next trainer"}'s turn` : room.status === "waiting" ? "Gather your team" : room.status === "won" ? "Victory" : "Battle complete"}</span>
-        </div>
-        <div className="raid-watch-actions">
+          <div>
+            <h1>{me ? "Raid battle" : "Watching this raid"}</h1>
+            <span className="raid-turn-caption">{myTurn ? "Your move" : room.status === "active" ? `${currentTrainer?.name ?? "Next trainer"}'s turn` : room.status === "waiting" ? "Gather your team" : room.status === "won" ? "Victory" : "Battle complete"}</span>
+          </div>
           <button type="button" onClick={() => void share()} className="raid-share-button">
             {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-            {copied ? "Link copied" : "Share watch link"}
+            <span>{copied ? "Copied" : "Share"}</span>
           </button>
-          <a href="/battle?view=raids" className="raid-leave-link">
-            {room.currentMemberIndex === null ? "Leave spectator view" : "Back to raids"}
-          </a>
         </div>
 
         {room.status === "waiting" && (
@@ -202,41 +196,10 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
         )}
         {joinMutation.isError && <p role="alert" className="raid-error">{joinMutation.error instanceof Error ? joinMutation.error.message : "Unable to join this raid."}</p>}
 
-        <div className="raid-watch-tabs" role="tablist" aria-label="Raid information">
-          {(["latest", "movesets", "feed"] as const).map((tab) => (
-            <button key={tab} type="button" role="tab" aria-selected={watchTab === tab} onClick={() => setWatchTab(tab)}>
-              {tab === "movesets" ? "Active movesets" : tab === "latest" ? "Latest" : "Feed"}
-            </button>
-          ))}
-        </div>
-
-        {watchTab === "latest" && (
-          <div className="raid-latest-view">
-            <p className="raid-section-kicker">Latest</p>
-            <p className="raid-latest-action">{lastAction ?? "The trainers are getting ready for battle."}</p>
-            <div className="raid-team-summary">
-              {room.members.map((member, index) => <span key={`${room.code}-trainer-${index}`} className={room.turnIndex === index && room.status === "active" ? "is-current-turn" : ""}><i />{member.name}{room.currentMemberIndex === index ? " · You" : ""}</span>)}
-            </div>
-            {room.status === "won" && <p className="raid-reward-note">Every Pokémon in the raid parties earned {room.boss.xpReward.toLocaleString()} XP.</p>}
-          </div>
-        )}
-
-        {watchTab === "movesets" && (
-          <div className="raid-moveset-view">
-            {visiblePokemon && visibleMember && (
-              <div className="raid-current-pokemon">
-                <AnimatedRaidPokemon pokemon={visiblePokemon} side="me" alt="" />
-                <div className="raid-current-pokemon-info">
-                  <div className="raid-current-pokemon-title"><strong>{visiblePokemon.displayName}</strong><span>Lv. {visiblePokemon.level}</span></div>
-                  <p>{visibleMember.name}{visibleMember === me ? " · Your active Pokémon" : " · Active teammate"}</p>
-                  <div className="raid-party-meter"><span style={{ width: `${Math.max(0, Math.min(100, visiblePokemon.hp / visiblePokemon.maxHp * 100))}%` }} /></div>
-                  <small>{visiblePokemon.hp} / {visiblePokemon.maxHp} HP</small>
-                </div>
-              </div>
-            )}
-            {myTurn && activePokemon ? (
-              <>
-              <div className="raid-move-prompt"><span>YOUR TURN</span><strong>Choose a move for {activePokemon.displayName}</strong></div>
+        <div className="raid-moveset-view">
+          {myTurn && activePokemon ? (
+            <>
+              <div className="raid-move-prompt"><span>YOUR MOVE</span><strong>{activePokemon.displayName}</strong></div>
               <div className="raid-move-grid" aria-label="Choose a damaging move">
                 {activePokemon.moves.map((move, index) => (
                   <button key={`${move.name}-${index}`} type="button" aria-label={`Use ${move.name}, ${move.type} type, power ${move.power}`} className={`raid-move-button raid-type-${move.type.toLowerCase().replace(/[^a-z]/g, "")}`} disabled={mutation.isPending} onClick={() => perform({ type: "move", moveIndex: index })}>
@@ -245,7 +208,7 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
                   </button>
                 ))}
               </div>
-              </>
+            </>
             ) : room.status === "active" ? (
               <p className="raid-waiting-turn">{me ? `Waiting for ${currentTrainer?.name ?? "your teammate"} to choose a move.` : `Waiting for ${currentTrainer?.name ?? "the next trainer"} to choose a move.`}</p>
             ) : room.status === "won" ? (
@@ -257,14 +220,15 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
             )}
             {notice && <p role="status" className="raid-error">{notice}</p>}
             {mutation.isError && <p role="alert" className="raid-error">{mutation.error instanceof Error ? mutation.error.message : "That raid action failed."}</p>}
-            <div className="raid-party-list">
+            <details className="raid-party-details">
+              <summary>{me ? "Your party" : "Raid team"} <span>{room.members.reduce((total, member) => total + member.party.length, 0)} Pokémon</span></summary>
+              <div className="raid-party-list">
               {room.members.map((member, memberIndex) => (
                 <section key={`${room.code}-moveset-${memberIndex}`} className="raid-party-section">
                   <h2>{member.name}{room.currentMemberIndex === memberIndex ? " · You" : ""}{room.turnIndex === memberIndex && room.status === "active" ? <span> · Choosing now</span> : ""}</h2>
                   <div className="raid-party-grid">
                     {member.party.map((pokemon, pokemonIndex) => {
                       const hp = Math.max(0, Math.min(100, pokemon.hp / pokemon.maxHp * 100));
-                      const xp = pokemon.xpNeeded ? Math.max(0, Math.min(100, Number(pokemon.xp ?? 0) / pokemon.xpNeeded * 100)) : 0;
                       const selected = member.activeIndex === pokemonIndex;
                       return (
                         <button key={pokemon.id} type="button" aria-pressed={selected} disabled={!myTurn || memberIndex !== room.currentMemberIndex || selected || pokemon.hp <= 0 || mutation.isPending} onClick={() => perform({ type: "switch", pokemonIndex })} className={`raid-party-pokemon ${selected ? "is-active" : ""} ${pokemon.hp <= 0 ? "is-fainted" : ""}`}>
@@ -273,24 +237,15 @@ function PokemonRaidRoomView({ reference }: { reference: string }) {
                           <span className="raid-party-pokemon-level">Lv. {pokemon.level}</span>
                           <span className="raid-party-meter"><span style={{ width: `${hp}%` }} /></span>
                           <small>{pokemon.hp}/{pokemon.maxHp} HP</small>
-                          <span className="raid-party-xp-meter"><span style={{ width: `${xp}%` }} /></span>
-                          <small className="raid-party-xp-label">{Number(pokemon.xp ?? 0).toLocaleString()} XP</small>
                         </button>
                       );
                     })}
                   </div>
                 </section>
               ))}
-            </div>
+              </div>
+            </details>
           </div>
-        )}
-
-        {watchTab === "feed" && (
-          <ol className="raid-feed-list" aria-live="polite">
-            {[...room.log].reverse().map((line, index) => <li key={`${line}-${index}`} className={index === 0 ? "is-latest" : ""}>{line}</li>)}
-            {!room.log.length && <li>The raid feed will appear here once the battle starts.</li>}
-          </ol>
-        )}
       </section>
       {joinMutation.isPending && <div className="sr-only" aria-live="polite">Joining raid team</div>}
     </div>
@@ -388,8 +343,6 @@ function AnimatedRaidPokemon({ pokemon, side, alt, loading = "eager" }: {
   const sourceKey = `${pokemon.id}-${pokemon.pokedexId}-${pokemon.form ?? 0}-${pokemon.shiny}-${side}`;
   useEffect(() => setSourceIndex(0), [sourceKey]);
   const source = sources[Math.min(sourceIndex, sources.length - 1)] ?? POKEMON_PLACEHOLDER;
-  const isBackSprite = /\/back(?:[_/?-]|$)/i.test(source) || /[?&]variant=back(?:-shiny)?(?:&|$)/i.test(source) || source === pokemon.backSpriteUrl;
-  const shouldFlip = side === "me" ? !isBackSprite : isBackSprite;
   return (
     <img
       className="raid-animated-pokemon"
@@ -398,7 +351,7 @@ function AnimatedRaidPokemon({ pokemon, side, alt, loading = "eager" }: {
       loading={loading}
       decoding="async"
       fetchPriority={sourceIndex === 0 ? "high" : "auto"}
-      style={{ transform: shouldFlip ? "scaleX(-1)" : "scaleX(1)" }}
+      style={{ transform: side === "me" ? "scaleX(-1)" : "scaleX(1)" }}
       onError={() => setSourceIndex((current) => Math.min(current + 1, sources.length - 1))}
     />
   );
@@ -408,17 +361,15 @@ function raidPokemonSpriteSources(pokemon: BattlePokemon, side: "me" | "foe") {
   const id = Math.max(1, Math.floor(Number(pokemon.pokedexId) || 1));
   const isBack = side === "me";
   const form = Math.max(0, Math.floor(pokemon.form || 0));
-  const localGif = !form && !pokemon.shiny && !isBack && id <= 500 ? `/pokemon-gifs/${id}.gif` : "";
-  const animated = form || pokemon.shiny ? "" : pokemonAnimatedSpriteUrl(id, isBack);
-  const showdown = form ? "" : `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/showdown/${isBack ? "back/" : ""}${pokemon.shiny ? "shiny/" : ""}${id}.gif`;
   const front = pokemonSpriteUrl(id, false, pokemon.shiny, form);
   const back = pokemonSpriteUrl(id, true, pokemon.shiny, form);
   const stored = side === "me" ? pokemon.backSpriteUrl : pokemon.frontSpriteUrl;
   const providerSprite = stored?.startsWith("https://pokeapi.eulaorg.app/") ? stored : "";
   return [...new Set([
-    localGif, animated, showdown, providerSprite,
-    isBack ? back : front, pokemonOfficialSpriteUrl(id, isBack, pokemon.shiny),
-    pokemonOfficialSpriteUrl(id, false, pokemon.shiny), front,
+    providerSprite, isBack ? back : front,
+    pokemonOfficialSpriteUrl(id, isBack, pokemon.shiny),
+    isBack ? pokemonOfficialSpriteUrl(id, false, pokemon.shiny) : pokemonOfficialSpriteUrl(id, true, pokemon.shiny),
+    front,
     pokemonOfficialArtworkUrl(id), POKEMON_PLACEHOLDER,
   ].filter(Boolean))];
 }
