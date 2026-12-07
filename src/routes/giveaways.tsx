@@ -1,15 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  Clock3,
-  Crown,
-  Gift,
-  Sparkles,
-  Trash2,
-  Trophy,
-  Users,
-} from "lucide-react";
+import { Clock3, Crown, Gift, Trash2, Trophy, Users } from "lucide-react";
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/aidoru/AppShell";
@@ -27,10 +19,9 @@ const PAGE_URL = "https://aidoru.zone.id/giveaways";
 const PREVIEW_IMAGE = "https://aidoru.zone.id/page-previews/giveaways.jpg";
 const GIVEAWAY_QUERY_KEY = ["aidoru", "giveaways"] as const;
 const WINTER_MELODY = [
-  659.25, 783.99, 880, 783.99, 659.25, 523.25, 587.33, 659.25, 783.99, 880,
-  987.77, 880, 783.99, 659.25, 587.33, 523.25, 659.25, 783.99, 659.25, 587.33,
-  523.25, 493.88, 523.25, 587.33, 659.25, 587.33, 523.25, 440, 493.88, 523.25,
-  587.33, 659.25,
+  659.25, 783.99, 880, 783.99, 659.25, 523.25, 587.33, 659.25, 783.99, 880, 987.77, 880, 783.99,
+  659.25, 587.33, 523.25, 659.25, 783.99, 659.25, 587.33, 523.25, 493.88, 523.25, 587.33, 659.25,
+  587.33, 523.25, 440, 493.88, 523.25, 587.33, 659.25,
 ];
 
 export const Route = createFileRoute("/giveaways")({
@@ -39,29 +30,26 @@ export const Route = createFileRoute("/giveaways")({
       { title: "Winter Giveaways — AIDORU" },
       {
         name: "description",
-        content:
-          "Join the AIDORU winter giveaway and follow the live countdown to the winner.",
+        content: "Christmas giveaways",
       },
       { property: "og:title", content: "AIDORU Winter Giveaways" },
       {
         property: "og:description",
-        content:
-          "A festive AIDORU giveaway with a live countdown, instant entry, and a winner revealed at the end.",
+        content: "Christmas giveaways",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: PAGE_URL },
       { property: "og:image", content: PREVIEW_IMAGE },
       {
         property: "og:image:alt",
-        content:
-          "The AIDORU winter giveaway page with its festive anime character artwork.",
+        content: "The AIDORU winter giveaway page with its festive anime character artwork.",
       },
       { property: "og:image:type", content: "image/jpeg" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "AIDORU Winter Giveaways" },
       {
         name: "twitter:description",
-        content: "Join the giveaway and watch the live draw countdown.",
+        content: "Christmas giveaways",
       },
       { name: "twitter:image", content: PREVIEW_IMAGE },
     ],
@@ -105,8 +93,7 @@ function GiveawaysBoard() {
   const boardQuery = useQuery<GiveawayBoard>({
     queryKey: GIVEAWAY_QUERY_KEY,
     queryFn: () => getBoard(),
-    refetchInterval: (query) =>
-      query.state.data?.giveaway?.status === "active" ? 4_000 : 15_000,
+    refetchInterval: (query) => (query.state.data?.giveaway?.status === "active" ? 4_000 : 15_000),
     refetchIntervalInBackground: false,
     staleTime: 2_000,
     retry: false,
@@ -119,24 +106,21 @@ function GiveawaysBoard() {
   }, []);
 
   const create = useMutation({
-    mutationFn: (input: { reward: string; endsAt: string }) =>
-      createOnServer({ data: input }),
+    mutationFn: (input: { reward: string; endsAt: string }) => createOnServer({ data: input }),
     onSuccess: (nextBoard) => {
       queryClient.setQueryData(GIVEAWAY_QUERY_KEY, nextBoard);
       setReward("");
       setEndsAt(localDateTimeValue(new Date(Date.now() + 24 * 60 * 60 * 1000)));
       toast.success("The giveaway is live.");
     },
-    onError: (error: Error) =>
-      toast.error(error.message || "The giveaway could not be created."),
+    onError: (error: Error) => toast.error(error.message || "The giveaway could not be created."),
   });
 
   const join = useMutation({
     mutationFn: (giveawayId: string) => joinOnServer({ data: { giveawayId } }),
     onMutate: async (giveawayId) => {
       await queryClient.cancelQueries({ queryKey: GIVEAWAY_QUERY_KEY });
-      const previousBoard =
-        queryClient.getQueryData<GiveawayBoard>(GIVEAWAY_QUERY_KEY);
+      const previousBoard = queryClient.getQueryData<GiveawayBoard>(GIVEAWAY_QUERY_KEY);
       queryClient.setQueryData<GiveawayBoard>(GIVEAWAY_QUERY_KEY, (current) => {
         if (
           !current?.giveaway ||
@@ -173,14 +157,12 @@ function GiveawaysBoard() {
   });
 
   const remove = useMutation({
-    mutationFn: (giveawayId: string) =>
-      deleteOnServer({ data: { giveawayId } }),
+    mutationFn: (giveawayId: string) => deleteOnServer({ data: { giveawayId } }),
     onSuccess: (nextBoard) => {
       queryClient.setQueryData(GIVEAWAY_QUERY_KEY, nextBoard);
       toast.success("The previous giveaway and winner display were cleared.");
     },
-    onError: (error: Error) =>
-      toast.error(error.message || "The giveaway could not be cleared."),
+    onError: (error: Error) => toast.error(error.message || "The giveaway could not be cleared."),
   });
 
   const board = boardQuery.data;
@@ -201,13 +183,7 @@ function GiveawaysBoard() {
   }
 
   function joinCurrentGiveaway() {
-    if (
-      !giveaway ||
-      giveaway.status !== "active" ||
-      giveaway.joined ||
-      join.isPending
-    )
-      return;
+    if (!giveaway || giveaway.status !== "active" || giveaway.joined || join.isPending) return;
     if (!session.data) {
       window.location.assign("/login?returnTo=%2Fgiveaways");
       return;
@@ -237,9 +213,7 @@ function GiveawaysBoard() {
             animationDelay: `-${(index * 7) % 18}s`,
             animationDuration: `${12 + ((index * 5) % 12)}s`,
           };
-          return (
-            <span key={index} className="giveaway-snowflake" style={style} />
-          );
+          return <span key={index} className="giveaway-snowflake" style={style} />;
         })}
       </div>
 
@@ -254,18 +228,12 @@ function GiveawaysBoard() {
           <h1 className="giveaway-title">
             Winter <span>Giveaways</span>
           </h1>
-          <p className="giveaway-subtitle">
-            One quick entry, one festive surprise. Stay for the draw.
-          </p>
         </header>
 
         {boardQuery.isLoading && (
           <section className="giveaway-empty" aria-live="polite">
             <span className="giveaway-loading-mark">
-              <span
-                className="giveaway-snow-symbol animate-spin"
-                aria-hidden="true"
-              >
+              <span className="giveaway-snow-symbol animate-spin" aria-hidden="true">
                 ❄
               </span>
             </span>
@@ -304,12 +272,6 @@ function GiveawaysBoard() {
           >
             <div className="giveaway-prize-glow" aria-hidden="true" />
             <div className="giveaway-prize-topline">
-              <span className="giveaway-status">
-                <span className="giveaway-status-dot" />
-                {giveaway.status === "active"
-                  ? "LIVE GIVEAWAY"
-                  : "DRAW COMPLETE"}
-              </span>
               <span className="giveaway-date">
                 <Clock3 aria-hidden="true" className="size-4" />
                 {giveaway.status === "active"
@@ -329,7 +291,7 @@ function GiveawaysBoard() {
               <div className="giveaway-stat">
                 <Users aria-hidden="true" className="size-5" />
                 <span>
-                  <strong>{giveaway.participantCount}</strong> trainers joined
+                  <strong>{giveaway.participantCount}</strong> members joined
                 </span>
               </div>
               <div className="giveaway-stat">
@@ -355,28 +317,20 @@ function GiveawaysBoard() {
                   className="giveaway-join-button"
                   onClick={joinCurrentGiveaway}
                   disabled={
-                    giveaway.joined || join.isPending || remaining === 0
+                    giveaway.joined || join.isPending || session.isLoading || remaining === 0
                   }
                   aria-live="polite"
                 >
                   {giveaway.joined
                     ? "Joined ✓"
-                    : join.isPending
-                      ? "Joining…"
-                      : !session.data && !session.isLoading
-                        ? "Sign in to join"
-                        : "Join giveaway"}
-                  {!giveaway.joined && !join.isPending && (
-                    <Sparkles aria-hidden="true" className="size-5" />
-                  )}
+                    : session.isLoading
+                      ? "Checking access…"
+                      : join.isPending
+                        ? "Joining…"
+                        : !session.data
+                          ? "Sign in to join"
+                          : "Join giveaway"}
                 </button>
-                <p className="giveaway-action-note">
-                  {giveaway.joined
-                    ? "Your entry is saved. You can only enter once."
-                    : !session.data && !session.isLoading
-                      ? "Sign in with your AIDORU account; one entry per trainer."
-                      : "One entry per trainer. Your entry saves as soon as you tap."}
-                </p>
               </div>
             ) : (
               <div className="giveaway-winner">
@@ -392,17 +346,10 @@ function GiveawaysBoard() {
                       className="giveaway-winner-avatar"
                     />
                     <div className="min-w-0">
-                      <p className="giveaway-winner-name">
-                        {giveaway.winner.name}
-                      </p>
-                      <p className="giveaway-winner-caption">
-                        Congratulations — you won!
-                      </p>
+                      <p className="giveaway-winner-name">{giveaway.winner.name}</p>
+                      <p className="giveaway-winner-caption">Congratulations — you won!</p>
                     </div>
-                    <Crown
-                      aria-hidden="true"
-                      className="giveaway-winner-crown size-6"
-                    />
+                    <Crown aria-hidden="true" className="giveaway-winner-crown size-6" />
                   </div>
                 ) : (
                   <p className="giveaway-no-winner">
@@ -434,9 +381,7 @@ function GiveawaysBoard() {
               </span>
               <div>
                 <h2>Create a giveaway</h2>
-                <p>
-                  Only the site owner and authorized admins can publish one.
-                </p>
+                <p>Only the site owner and authorized admins can publish one.</p>
               </div>
             </div>
             <label className="giveaway-field">
@@ -458,11 +403,7 @@ function GiveawaysBoard() {
                 required
               />
             </label>
-            <button
-              type="submit"
-              className="giveaway-owner-button"
-              disabled={create.isPending}
-            >
+            <button type="submit" className="giveaway-owner-button" disabled={create.isPending}>
               <Gift aria-hidden="true" className="size-4" />
               {create.isPending ? "Creating…" : "Start giveaway"}
             </button>
@@ -509,12 +450,7 @@ function formatDate(value: string): string {
   }).format(new Date(value));
 }
 
-function playBell(
-  context: AudioContext,
-  frequency: number,
-  duration: number,
-  volume: number,
-) {
+function playBell(context: AudioContext, frequency: number, duration: number, volume: number) {
   const oscillator = context.createOscillator();
   const envelope = context.createGain();
   const now = context.currentTime + 0.02;
@@ -537,8 +473,7 @@ function WinterMusic() {
 
     const start = () => {
       if (!context) context = new AudioContext();
-      if (context.state === "suspended")
-        void context.resume().catch(() => undefined);
+      if (context.state === "suspended") void context.resume().catch(() => undefined);
       if (timer !== undefined) return;
       timer = window.setInterval(() => {
         if (!context || context.state !== "running") return;
