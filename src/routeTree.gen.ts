@@ -17,6 +17,7 @@ import { Route as BattleRouteImport } from './routes/battle'
 import { Route as CardsRouteImport } from './routes/cards'
 import { Route as DailyRouteImport } from './routes/daily'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as GiveawaysRouteImport } from './routes/giveaways'
 import { Route as GuildRouteImport } from './routes/guild'
 import { Route as JourneyRouteImport } from './routes/journey'
 import { Route as LoginRouteImport } from './routes/login'
@@ -69,6 +70,11 @@ const DailyRoute = DailyRouteImport.update({
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GiveawaysRoute = GiveawaysRouteImport.update({
+  id: '/giveaways',
+  path: '/giveaways',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GuildRoute = GuildRouteImport.update({
@@ -146,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/cards': typeof CardsRoute
   '/daily': typeof DailyRoute
   '/dashboard': typeof DashboardRoute
+  '/giveaways': typeof GiveawaysRoute
   '/guild': typeof GuildRoute
   '/journey': typeof JourneyRoute
   '/login': typeof LoginRoute
@@ -169,6 +176,7 @@ export interface FileRoutesByTo {
   '/cards': typeof CardsRoute
   '/daily': typeof DailyRoute
   '/dashboard': typeof DashboardRoute
+  '/giveaways': typeof GiveawaysRoute
   '/guild': typeof GuildRoute
   '/journey': typeof JourneyRoute
   '/login': typeof LoginRoute
@@ -193,6 +201,7 @@ export interface FileRoutesById {
   '/cards': typeof CardsRoute
   '/daily': typeof DailyRoute
   '/dashboard': typeof DashboardRoute
+  '/giveaways': typeof GiveawaysRoute
   '/guild': typeof GuildRoute
   '/journey': typeof JourneyRoute
   '/login': typeof LoginRoute
@@ -218,6 +227,7 @@ export interface FileRouteTypes {
     | '/cards'
     | '/daily'
     | '/dashboard'
+    | '/giveaways'
     | '/guild'
     | '/journey'
     | '/login'
@@ -241,6 +251,7 @@ export interface FileRouteTypes {
     | '/cards'
     | '/daily'
     | '/dashboard'
+    | '/giveaways'
     | '/guild'
     | '/journey'
     | '/login'
@@ -264,6 +275,7 @@ export interface FileRouteTypes {
     | '/cards'
     | '/daily'
     | '/dashboard'
+    | '/giveaways'
     | '/guild'
     | '/journey'
     | '/login'
@@ -288,6 +300,7 @@ export interface RootRouteChildren {
   CardsRoute: typeof CardsRoute
   DailyRoute: typeof DailyRoute
   DashboardRoute: typeof DashboardRoute
+  GiveawaysRoute: typeof GiveawaysRoute
   GuildRoute: typeof GuildRoute
   JourneyRoute: typeof JourneyRoute
   LoginRoute: typeof LoginRoute
@@ -358,6 +371,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/giveaways': {
+      id: '/giveaways'
+      path: '/giveaways'
+      fullPath: '/giveaways'
+      preLoaderRoute: typeof GiveawaysRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/guild': {
@@ -474,6 +494,7 @@ const rootRouteChildren: RootRouteChildren = {
   CardsRoute: CardsRoute,
   DailyRoute: DailyRoute,
   DashboardRoute: DashboardRoute,
+  GiveawaysRoute: GiveawaysRoute,
   GuildRoute: GuildRoute,
   JourneyRoute: JourneyRoute,
   LoginRoute: LoginRoute,

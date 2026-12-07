@@ -32,6 +32,7 @@ const NAV = [
   { to: "/shop", label: "Shop", icon: Package },
   { to: "/guild", label: "Guild", icon: Users },
   { to: "/battle", label: "Battle", icon: Swords },
+  { to: "/giveaways", label: "Giveaways", icon: Gift },
 ] as const;
 
 type AppRoute =
@@ -44,6 +45,7 @@ type AppRoute =
   | "/shop"
   | "/guild"
   | "/battle"
+  | "/giveaways"
   | "/auctions"
   | "/daily";
 
@@ -85,6 +87,7 @@ const MOBILE_NAV: MobileNavItem[] = [
     ],
   },
   { type: "link", to: "/battle", label: "Battle", icon: Swords },
+  { type: "link", to: "/giveaways", label: "Giveaways", icon: Gift },
   { type: "link", to: "/dashboard", label: "Leaderboard", icon: LayoutDashboard },
 ];
 
@@ -128,7 +131,13 @@ export function AppShell({
       const isBattleRoute = pathname === "/battle" || pathname.startsWith("/battle/");
       const isDashboardRoute = pathname === "/dashboard" || pathname.startsWith("/dashboard/");
       const isLoginRoute = pathname === "/login";
-      const isPublicRoute = isBattleRoute || isDashboardRoute || isDiscordCallback || isLoginRoute;
+      const isGiveawaysRoute = pathname === "/giveaways";
+      const isPublicRoute =
+        isBattleRoute ||
+        isDashboardRoute ||
+        isDiscordCallback ||
+        isLoginRoute ||
+        isGiveawaysRoute;
 
       if (!isPublicRoute) {
         const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
